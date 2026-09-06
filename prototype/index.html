@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- APP:START -->
+<title>어따뒀지</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Gowun+Batang:wght@400;700&display=swap">
+
+<style>
+/* ──────────────────────────────────────────────────────────────
+   색·글꼴 토큰. 색은 전부 여기서만 정의하고, 아래에서는 var()로만 쓴다.
+   (그래야 라이트/다크가 한 세트로 굴러간다)
+   ────────────────────────────────────────────────────────────── */
+:root{
+  --paper:#F7F7F5;
+  --surface:#FFFFFF;
+  --surface-2:#F0F1EE;
+  --ink:#1A1C19;
+  --ink-2:#565A54;
+  --ink-3:#8A8F87;
+  --line:#E3E4DF;
+  --line-2:#CFD1CA;
+  --moss:#3F6B4E;
+  --moss-ink:#FFFFFF;
+  --moss-soft:#E7EFE8;
+  --mark:#FBE7A2;
+  --mark-ink:#3A3208;
+  --danger:#A33A2B;
+  --shadow:0 1px 2px rgba(26,28,25,.06), 0 8px 24px rgba(26,28,25,.07);
+  --sheet-shadow:0 -8px 40px rgba(26,28,25,.18);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#131513;
+    --surface:#1B1E1B;
+    --surface-2:#232722;
+    --ink:#ECEEE8;
+    --ink-2:#A6ACA3;
+    --ink-3:#767C73;
+    --line:#2C302B;
+    --line-2:#3A3F38;
+    --moss:#84B994;
+    --moss-ink:#10210F;
+    --moss-soft:#22301F;
+    --mark:#5C4C18;
+    --mark-ink:#FBEFC6;
+    --danger:#E28A78;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+    --sheet-shadow:0 -8px 40px rgba(0,0,0,.55);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#131513;
+  --surface:#1B1E1B;
+  --surface-2:#232722;
+  --ink:#ECEEE8;
+  --ink-2:#A6ACA3;
+  --ink-3:#767C73;
+  --line:#2C302B;
+  --line-2:#3A3F38;
+  --moss:#84B994;
+  --moss-ink:#10210F;
+  --moss-soft:#22301F;
+  --mark:#5C4C18;
+  --mark-ink:#FBEFC6;
+  --danger:#E28A78;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+  --sheet-shadow:0 -8px 40px rgba(0,0,0,.55);
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:"IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif;
+  font-size:15px;
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--moss);outline-offset:2px;border-radius:4px}
+
+.app{
+  max-width:560px;
+  margin:0 auto;
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  background:var(--paper);
+}
+
+/* ── 상단 : 브랜드 + 검색 ── */
+.top{
+  position:sticky; top:0; z-index:20;
+  background:var(--paper);
+  border-bottom:1px solid var(--line);
+  padding:14px 18px 12px;
+  display:flex; flex-direction:column; gap:12px;
+}
+.brandrow{display:flex; align-items:baseline; justify-content:space-between; gap:12px}
+.brand{
+  font-family:"Gowun Batang", serif;
+  font-weight:700; font-size:19px; letter-spacing:-.01em;
+  margin:0;
+}
+.brand .dot{color:var(--moss)}
+.ghost{
+  background:none; border:none; padding:4px 2px;
+  font-size:12.5px; color:var(--ink-3);
+  text-decoration:underline; text-underline-offset:3px;
+}
+.ghost:hover{color:var(--ink-2)}
+
+.searchwrap{position:relative; display:flex; align-items:center}
+.searchwrap svg{position:absolute; left:13px; width:17px; height:17px; color:var(--ink-3); pointer-events:none}
+#q{
+  width:100%;
+  padding:12px 40px 12px 38px;
+  border:1px solid var(--line-2);
+  border-radius:11px;
+  background:var(--surface);
+  color:var(--ink);
+  font-family:inherit; font-size:15.5px;
+}
+#q::placeholder{color:var(--ink-3)}
+/* 브라우저가 검색창에 넣는 기본 지우기 버튼 제거 (아래 #clearq를 쓴다) */
+#q::-webkit-search-cancel-button,
+#q::-webkit-search-decoration{-webkit-appearance:none; appearance:none}
+#q:focus{outline:none; border-color:var(--moss); box-shadow:0 0 0 3px var(--moss-soft)}
+#clearq{
+  position:absolute; right:8px;
+  border:none; background:var(--surface-2); color:var(--ink-2);
+  width:24px; height:24px; border-radius:50%; line-height:1;
+  font-size:15px; display:none; place-items:center; padding:0;
+}
+#clearq.on{display:grid}
+.count{
+  margin:0; font-size:12.5px; color:var(--ink-3);
+  font-variant-numeric:tabular-nums; min-height:1.2em;
+}
+.count b{color:var(--moss); font-weight:600}
+
+/* ── 목록 ── */
+main{flex:1; padding:6px 12px 120px}
+.row{
+  display:flex; gap:13px; align-items:flex-start;
+  width:100%; text-align:left;
+  padding:14px 12px;
+  background:none; border:none;
+  border-bottom:1px solid var(--line);
+  border-radius:10px;
+}
+.row:hover{background:var(--surface)}
+.thumb{
+  flex:none; width:60px; height:60px; border-radius:9px;
+  background:var(--surface-2); border:1px solid var(--line);
+  object-fit:cover; display:grid; place-items:center;
+  color:var(--ink-3); font-size:19px;
+}
+.rowbody{flex:1; min-width:0; display:flex; flex-direction:column; gap:6px}
+.sentence{
+  font-family:"Gowun Batang", serif;
+  font-size:16px; line-height:1.5; color:var(--ink);
+  margin:0; overflow-wrap:anywhere;
+}
+.sentence mark{background:var(--mark); color:var(--mark-ink); border-radius:2px; padding:0 1px}
+.meta{display:flex; align-items:center; gap:7px; flex-wrap:wrap}
+.chip{
+  font-size:11.5px; letter-spacing:.02em;
+  padding:2px 8px; border-radius:100px;
+  background:var(--moss-soft); color:var(--moss); font-weight:500;
+  font-variant-numeric:tabular-nums;
+}
+.chip.sample{background:var(--surface-2); color:var(--ink-3)}
+
+/* ── 빈 화면 ── */
+.empty{padding:52px 22px; text-align:center; color:var(--ink-2)}
+.empty h2{
+  font-family:"Gowun Batang", serif; font-size:19px; font-weight:700;
+  color:var(--ink); margin:0 0 10px; text-wrap:balance;
+}
+.empty p{margin:0 auto; max-width:34ch; font-size:14px; line-height:1.65}
+.empty .eg{
+  margin-top:20px; display:inline-block; text-align:left;
+  background:var(--surface); border:1px solid var(--line);
+  border-radius:11px; padding:13px 15px; box-shadow:var(--shadow);
+  font-family:"Gowun Batang", serif; font-size:14.5px; color:var(--ink-2);
+}
+.empty .eg s{color:var(--ink-3); text-decoration-color:var(--danger)}
+.empty .eg b{color:var(--ink); font-weight:700}
+
+/* ── 예시 안내 배너 ── */
+.banner{
+  margin:12px 12px 4px; padding:11px 14px;
+  background:var(--surface); border:1px solid var(--line);
+  border-radius:11px; display:flex; gap:12px; align-items:center;
+  font-size:13px; color:var(--ink-2);
+}
+.banner span{flex:1}
+.banner button{
+  flex:none; background:none; border:1px solid var(--line-2);
+  border-radius:8px; padding:5px 10px; font-size:12.5px; color:var(--ink);
+}
+
+/* ── 기록하기 버튼 ── */
+.fab{
+  position:fixed; left:50%; transform:translateX(-50%);
+  bottom:calc(22px + env(safe-area-inset-bottom));
+  z-index:30;
+  background:var(--moss); color:var(--moss-ink);
+  border:none; border-radius:100px;
+  padding:14px 26px; font-size:15px; font-weight:600;
+  box-shadow:0 4px 18px rgba(26,28,25,.22);
+}
+.fab:active{transform:translateX(-50%) scale(.97)}
+
+/* ── 시트(추가 / 상세) ── */
+.scrim{
+  position:fixed; inset:0; z-index:40;
+  background:rgba(16,18,15,.42);
+  display:flex; align-items:flex-end; justify-content:center;
+}
+.sheet{
+  width:100%; max-width:560px;
+  background:var(--surface);
+  border-radius:18px 18px 0 0;
+  box-shadow:var(--sheet-shadow);
+  padding:8px 18px calc(20px + env(safe-area-inset-bottom));
+  max-height:92dvh; overflow-y:auto;
+  animation:rise .22s cubic-bezier(.2,.8,.3,1);
+}
+@keyframes rise{from{transform:translateY(14px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.grab{width:36px; height:4px; border-radius:2px; background:var(--line-2); margin:8px auto 14px}
+.sheet h2{
+  font-family:"Gowun Batang", serif; font-size:17px; margin:0 0 4px;
+}
+.sheet .sub{margin:0 0 16px; font-size:13px; color:var(--ink-3)}
+
+#text{
+  width:100%; min-height:88px; resize:vertical;
+  padding:13px 14px; border:1px solid var(--line-2); border-radius:11px;
+  background:var(--paper); color:var(--ink);
+  font-family:"Gowun Batang", serif; font-size:16px; line-height:1.6;
+}
+#text:focus{outline:none; border-color:var(--moss); box-shadow:0 0 0 3px var(--moss-soft)}
+#text::placeholder{color:var(--ink-3); font-family:"IBM Plex Sans KR",sans-serif; font-size:14.5px}
+
+.photorow{display:flex; gap:12px; align-items:center; margin:14px 0 4px}
+.photobtn{
+  flex:none; width:74px; height:74px; border-radius:11px;
+  border:1px dashed var(--line-2); background:var(--paper);
+  display:grid; place-items:center; gap:3px; color:var(--ink-3);
+  font-size:11.5px; padding:0; overflow:hidden;
+}
+.photobtn img{width:100%; height:100%; object-fit:cover}
+.photohint{font-size:12.5px; color:var(--ink-3); line-height:1.5}
+.photohint b{display:block; color:var(--ink-2); font-weight:500; font-size:13px}
+
+.actions{display:flex; gap:9px; margin-top:18px}
+.btn{
+  flex:1; padding:13px; border-radius:11px; border:1px solid var(--line-2);
+  background:var(--surface); font-size:14.5px; font-weight:500;
+}
+.btn.primary{background:var(--moss); color:var(--moss-ink); border-color:var(--moss); font-weight:600}
+.btn.primary:disabled{opacity:.4; cursor:not-allowed}
+.btn.danger{color:var(--danger); border-color:var(--line-2); flex:none; padding:13px 16px}
+
+/* ── 상세 ── */
+#dPhoto{
+  width:100%; border-radius:13px; border:1px solid var(--line);
+  margin-bottom:16px; display:block; background:var(--surface-2);
+}
+#dText{
+  font-family:"Gowun Batang", serif; font-size:19px; line-height:1.6;
+  margin:0 0 12px; overflow-wrap:anywhere;
+}
+#dMeta{font-size:13px; color:var(--ink-3); margin:0 0 4px; font-variant-numeric:tabular-nums}
+
+.toast{
+  position:fixed; left:50%; transform:translateX(-50%);
+  bottom:calc(92px + env(safe-area-inset-bottom)); z-index:60;
+  background:var(--ink); color:var(--paper);
+  padding:10px 17px; border-radius:100px; font-size:13.5px;
+  box-shadow:var(--shadow); pointer-events:none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+  <header class="top">
+    <div class="brandrow">
+      <h1 class="brand">어따뒀지<span class="dot">.</span></h1>
+      <button class="ghost" id="backupBtn" hidden>백업 내보내기</button>
+    </div>
+    <div class="searchwrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <input id="q" type="search" autocomplete="off" placeholder="엄마가 만들어준 …" aria-label="기록 검색">
+      <button id="clearq" aria-label="검색어 지우기">×</button>
+    </div>
+    <p class="count" id="count"></p>
+  </header>
+
+  <main id="list"></main>
+
+  <button class="fab" id="addBtn">＋ 기록하기</button>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   어따뒀지 — 오래 넣어둔 물건을 "문장"으로 찾는 앱 (프로토타입)
+
+   설계에서 지킨 것 두 가지
+   1) 입력 폼이 없다. 사진(선택) + 문장 한 줄. 카테고리·수량·가격 없음.
+   2) 검색은 문장 전체를 훑는다. "엄마" "엄마가" "만들어준" 다 걸린다.
+
+   데이터는 전부 이 브라우저 안(IndexedDB)에만 있다. 서버 없음.
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── 1. 저장소 (IndexedDB) ─────────────────────────────────── */
+const DB_NAME = 'eottadwodji';
+const STORE = 'items';
+let _db;
+
+function openDB(){
+  if (_db) return Promise.resolve(_db);
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore(STORE, { keyPath:'id' });
+    };
+    req.onsuccess = () => { _db = req.result; resolve(_db); };
+    req.onerror = () => reject(req.error);
+  });
+}
+function tx(mode){
+  return openDB().then(db => db.transaction(STORE, mode).objectStore(STORE));
+}
+function idbAll(){
+  return tx('readonly').then(s => new Promise((res, rej) => {
+    const r = s.getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+}
+function idbPut(item){
+  return tx('readwrite').then(s => new Promise((res, rej) => {
+    const r = s.put(item); r.onsuccess = () => res(); r.onerror = () => rej(r.error);
+  }));
+}
+function idbDel(id){
+  return tx('readwrite').then(s => new Promise((res, rej) => {
+    const r = s.delete(id); r.onsuccess = () => res(); r.onerror = () => rej(r.error);
+  }));
+}
+
+/* ── 2. 상태 ───────────────────────────────────────────────── */
+let items = [];        // 전체 기록
+let query = '';        // 현재 검색어
+let editing = null;    // 수정 중인 기록 (없으면 새로 추가)
+let pendingPhoto = null; // 추가 시트에서 고른 사진 (Blob)
+const urlCache = new Map(); // Blob → objectURL 캐시
+
+const $ = id => document.getElementById(id);
+
+/* ── 3. 검색 : 공백으로 나눈 조각이 전부 들어있으면 매치 ──────
+   한국어는 조사가 붙어서 형태소 분석 없이도 "부분 문자열"이 잘 맞는다.
+   "엄마" → "엄마가 만들어준" 매치. "만들어준 엄마" 처럼 순서가 달라도 매치. */
+function tokens(q){
+  return q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+}
+function matches(item, toks){
+  const hay = item.text.toLowerCase();
+  return toks.every(t => hay.includes(t));
+}
+
+/* 매치된 조각에 <mark> 씌우기 */
+function highlight(text, toks){
+  if (!toks.length) return esc(text);
+  const lower = text.toLowerCase();
+  let ranges = [];
+  for (const t of toks){
+    let i = lower.indexOf(t);
+    while (i !== -1){ ranges.push([i, i + t.length]); i = lower.indexOf(t, i + 1); }
+  }
+  if (!ranges.length) return esc(text);
+  ranges.sort((a,b) => a[0] - b[0]);
+  const merged = [ranges[0]];
+  for (const r of ranges.slice(1)){
+    const last = merged[merged.length - 1];
+    if (r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+    else merged.push(r);
+  }
+  let out = '', cursor = 0;
+  for (const [s, e] of merged){
+    out += esc(text.slice(cursor, s)) + '<mark>' + esc(text.slice(s, e)) + '</mark>';
+    cursor = e;
+  }
+  return out + esc(text.slice(cursor));
+}
+function esc(s){
+  return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+/* ── 4. "며칠째 보관 중" 문구 ──────────────────────────────── */
+function since(ts){
+  const days = Math.floor((Date.now() - ts) / 86400000);
+  if (days <= 0) return '오늘 넣음';
+  if (days < 7)  return days + '일째 보관 중';
+  if (days < 31) return Math.floor(days / 7) + '주째 보관 중';
+  if (days < 365){
+    return Math.max(1, Math.round(days / 30.44)) + '개월째 보관 중';
+  }
+  const y = Math.floor(days / 365);
+  const m = Math.round((days % 365) / 30.44);
+  return m ? `${y}년 ${m}개월째 보관 중` : `${y}년째 보관 중`;
+}
+function dateLabel(ts){
+  const d = new Date(ts);
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일에 기록`;
+}
+
+/* ── 5. 사진 : 저장 전에 줄인다 (폰 사진 원본은 3~5MB라 그냥 두면 금방 찬다) ── */
+async function shrink(file, max = 1400, quality = .82){
+  const bmp = await createImageBitmap(file, { imageOrientation:'from-image' });
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+  if (bmp.close) bmp.close();
+  return new Promise(r => canvas.toBlob(r, 'image/jpeg', quality));
+}
+function photoURL(item){
+  if (!item.photo) return null;
+  if (!urlCache.has(item.id)) urlCache.set(item.id, URL.createObjectURL(item.photo));
+  return urlCache.get(item.id);
+}
+
+/* ── 6. 그리기 ─────────────────────────────────────────────── */
+function render(){
+  const toks = tokens(query);
+  const shown = toks.length ? items.filter(i => matches(i, toks)) : items;
+  shown.sort((a, b) => b.createdAt - a.createdAt);
+
+  // 개수 줄
+  const count = $('count');
+  if (toks.length){
+    count.innerHTML = shown.length
+      ? `<b>${shown.length}건</b> 찾음`
+      : `찾은 게 없어요`;
+  } else {
+    count.textContent = items.length ? `기록 ${items.length}건` : '';
+  }
+
+  const list = $('list');
+  list.innerHTML = '';
+
+  // 아무것도 없을 때 — 이 앱의 한 가지 규칙을 여기서 말한다
+  if (!items.length){
+    list.innerHTML = `
+      <div class="empty">
+        <h2>물건 이름 말고,<br>나중에 떠올릴 문장으로</h2>
+        <p>1년 뒤에 찾을 때 머리에 떠오르는 건 “니트”가 아니라 “엄마가 만들어준 그거”예요. 떠오를 말 그대로 적어두세요.</p>
+        <div class="eg">
+          <s>니트 / 의류 / 1개</s><br>
+          <b>엄마가 만들어준 남색 니트, 안방 옷장 맨 위 파란 상자</b>
+        </div>
+      </div>`;
+    return;
+  }
+
+  // 검색 결과가 없을 때
+  if (toks.length && !shown.length){
+    list.innerHTML = `
+      <div class="empty">
+        <h2>“${esc(query.trim())}” 로는 안 나오네요</h2>
+        <p>기억나는 다른 단어로 해보세요. 색깔, 누가 준 건지, 언제 산 건지 — 조각만 맞아도 걸립니다.</p>
+      </div>`;
+    return;
+  }
+
+  // 예시 데이터 안내
+  if (!toks.length && items.some(i => i.sample)){
+    const banner = document.createElement('div');
+    banner.className = 'banner';
+    banner.innerHTML = `<span>아래 3건은 어떻게 쓰는지 보여주는 <b>예시</b>예요.</span>`;
+    const btn = document.createElement('button');
+    btn.textContent = '지우기';
+    btn.onclick = async () => {
+      for (const s of items.filter(i => i.sample)) await idbDel(s.id);
+      items = items.filter(i => !i.sample);
+      render();
+      toast('예시를 지웠어요');
+    };
+    banner.appendChild(btn);
+    list.appendChild(banner);
+  }
+
+  for (const item of shown){
+    const row = document.createElement('button');
+    row.className = 'row';
+    row.onclick = () => openDetail(item);
+
+    const url = photoURL(item);
+    const thumb = url
+      ? `<img class="thumb" src="${url}" alt="">`
+      : `<div class="thumb" aria-hidden="true">🗃</div>`;
+
+    row.innerHTML = `
+      ${thumb}
+      <div class="rowbody">
+        <p class="sentence">${highlight(item.text, toks)}</p>
+        <div class="meta">
+          <span class="chip">${since(item.createdAt)}</span>
+          ${item.sample ? '<span class="chip sample">예시</span>' : ''}
+        </div>
+      </div>`;
+    list.appendChild(row);
+  }
+}
+
+/* ── 7. 시트 열고 닫기 ─────────────────────────────────────── */
+let scrim = null;
+function openSheet(build){
+  closeSheet();
+  scrim = document.createElement('div');
+  scrim.className = 'scrim';
+  const sheet = document.createElement('div');
+  sheet.className = 'sheet';
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.innerHTML = '<div class="grab"></div>';
+  build(sheet);
+  scrim.appendChild(sheet);
+  scrim.onclick = e => { if (e.target === scrim) closeSheet(); };
+  document.body.appendChild(scrim);
+  document.addEventListener('keydown', onEsc);
+  const first = sheet.querySelector('textarea, button, input');
+  if (first) first.focus();
+}
+function closeSheet(){
+  if (scrim){ scrim.remove(); scrim = null; }
+  document.removeEventListener('keydown', onEsc);
+}
+function onEsc(e){ if (e.key === 'Escape') closeSheet(); }
+
+/* ── 8. 기록 추가 / 수정 ───────────────────────────────────── */
+function openAdd(item){
+  editing = item || null;
+  pendingPhoto = item ? item.photo : null;
+
+  openSheet(sheet => {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <h2>${editing ? '고쳐 적기' : '어디에 뒀는지 적어두기'}</h2>
+      <p class="sub">나중에 떠오를 말 그대로. 물건 + 어디에 뒀는지 한 줄이면 충분해요.</p>
+      <textarea id="text" placeholder="예) 엄마가 만들어준 남색 니트, 안방 옷장 맨 위 파란 상자"></textarea>
+      <div class="photorow">
+        <button class="photobtn" id="pick" type="button">
+          <span>📷</span><span>사진</span>
+        </button>
+        <div class="photohint">
+          <b>사진은 안 넣어도 돼요</b>
+          있으면 찾을 때 훨씬 빨라요. 상자 겉모습이나 서랍 위치를 찍어두면 좋습니다.
+        </div>
+      </div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <div class="actions">
+        <button class="btn" id="cancel" type="button">취소</button>
+        <button class="btn primary" id="save" type="button" disabled>저장</button>
+      </div>`;
+    sheet.appendChild(wrap);
+
+    const text = sheet.querySelector('#text');
+    const save = sheet.querySelector('#save');
+    const pick = sheet.querySelector('#pick');
+    const file = sheet.querySelector('#file');
+
+    if (editing) text.value = editing.text;
+    const sync = () => { save.disabled = !text.value.trim(); };
+    text.addEventListener('input', sync);
+    sync();
+
+    const paintPhoto = () => {
+      if (!pendingPhoto){ pick.innerHTML = '<span>📷</span><span>사진</span>'; return; }
+      const img = document.createElement('img');
+      img.src = URL.createObjectURL(pendingPhoto);
+      img.alt = '고른 사진';
+      pick.innerHTML = '';
+      pick.appendChild(img);
+    };
+    paintPhoto();
+
+    pick.onclick = () => file.click();
+    file.onchange = async () => {
+      const f = file.files[0];
+      if (!f) return;
+      try {
+        pendingPhoto = await shrink(f);
+        paintPhoto();
+      } catch {
+        toast('사진을 못 읽었어요');
+      }
+    };
+
+    sheet.querySelector('#cancel').onclick = closeSheet;
+    save.onclick = async () => {
+      const value = text.value.trim();
+      if (!value) return;
+      const record = editing
+        ? { ...editing, text:value, photo:pendingPhoto, sample:false }
+        : { id: crypto.randomUUID(), text:value, photo:pendingPhoto, createdAt: Date.now() };
+      await idbPut(record);
+      urlCache.delete(record.id);
+      const idx = items.findIndex(i => i.id === record.id);
+      if (idx >= 0) items[idx] = record; else items.push(record);
+      closeSheet();
+      render();
+      toast(editing ? '고쳤어요' : '적어뒀어요');
+    };
+  });
+}
+
+/* ── 9. 상세 보기 ──────────────────────────────────────────── */
+function openDetail(item){
+  openSheet(sheet => {
+    const url = photoURL(item);
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      ${url ? `<img id="dPhoto" src="${url}" alt="">` : ''}
+      <p id="dText">${esc(item.text)}</p>
+      <p id="dMeta">${since(item.createdAt)} · ${dateLabel(item.createdAt)}</p>
+      <div class="actions">
+        <button class="btn danger" id="del" type="button">삭제</button>
+        <button class="btn" id="edit" type="button">고쳐 적기</button>
+        <button class="btn primary" id="close" type="button">닫기</button>
+      </div>`;
+    sheet.appendChild(wrap);
+
+    sheet.querySelector('#close').onclick = closeSheet;
+    sheet.querySelector('#edit').onclick = () => openAdd(item);
+    sheet.querySelector('#del').onclick = async () => {
+      if (!confirm('이 기록을 지울까요?')) return;
+      await idbDel(item.id);
+      items = items.filter(i => i.id !== item.id);
+      urlCache.delete(item.id);
+      closeSheet();
+      render();
+      toast('지웠어요');
+    };
+  });
+}
+
+/* ── 10. 백업 내보내기 ─────────────────────────────────────
+   브라우저 저장소는 지워질 수 있다. 사진 빼고 문장만이라도 뽑아둘 수 있게. */
+let downloads = null;
+async function setupBackup(){
+  if (!window.claude || !claude.use) return;
+  downloads = await claude.use('downloads');
+  if (downloads) $('backupBtn').hidden = false;
+}
+$('backupBtn').onclick = async () => {
+  if (!downloads) return;
+  const data = items.filter(i => !i.sample).map(i => ({
+    text: i.text,
+    createdAt: new Date(i.createdAt).toISOString(),
+    hasPhoto: !!i.photo
+  }));
+  if (!data.length){ toast('내보낼 기록이 없어요'); return; }
+  try {
+    await downloads.save({
+      filename: `어따뒀지-백업-${new Date().toISOString().slice(0,10)}.json`,
+      data: JSON.stringify(data, null, 2)
+    });
+    toast('백업을 내보냈어요');
+  } catch (err) {
+    if (err && err.code === 'declined') return;
+    toast('내보내기에 실패했어요');
+  }
+};
+
+/* ── 11. 토스트 ────────────────────────────────────────────── */
+let toastTimer;
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.setAttribute('role', 'status');
+  el.textContent = msg;
+  document.body.appendChild(el);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.remove(), 2000);
+}
+
+/* ── 12. 첫 실행 예시 ──────────────────────────────────────── */
+const DAY = 86400000;
+const SAMPLES = [
+  { text:'엄마가 만들어준 남색 니트, 안방 옷장 맨 위 칸 파란 상자', days:240 },
+  { text:'여권 두 개랑 등본, 거실 서랍장 둘째 칸 노란 서류봉투', days:400 },
+  { text:'캠핑 랜턴이랑 버너, 베란다 창고 회색 리빙박스 안', days:95 }
+];
+async function seedIfEmpty(){
+  if (items.length) return;
+  for (const s of SAMPLES){
+    const rec = { id: crypto.randomUUID(), text:s.text, photo:null,
+                  createdAt: Date.now() - s.days * DAY, sample:true };
+    await idbPut(rec);
+    items.push(rec);
+  }
+}
+
+/* ── 13. 시작 ──────────────────────────────────────────────── */
+$('q').addEventListener('input', e => {
+  query = e.target.value;
+  $('clearq').classList.toggle('on', !!query);
+  render();
+});
+$('clearq').onclick = () => {
+  query = ''; $('q').value = ''; $('clearq').classList.remove('on');
+  render(); $('q').focus();
+};
+$('addBtn').onclick = () => openAdd(null);
+
+(async function start(){
+  try {
+    items = await idbAll();
+    await seedIfEmpty();
+  } catch (err) {
+    console.warn('저장소를 못 열었어요', err);
+  }
+  render();
+  setupBackup();
+})();
+</script>
+<!-- APP:END -->
+</body>
+</html>
