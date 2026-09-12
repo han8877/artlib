@@ -171,12 +171,14 @@ input[type=range]{width:100%; accent-color:var(--wood)}
   </div>
 
   <div class="btnrow">
-    <label class="btn primary" id="add" for="file">＋ 사진 넣기</label>
+    <label class="btn primary" id="add" for="file">＋ 사진 고르기</label>
+    <label class="btn" id="shoot" for="cam">📷 찍어서 넣기</label>
     <button class="btn" id="clear" hidden>전부 비우기</button>
   </div>
   <input class="sr" type="file" id="file" multiple
          accept="image/*,.heic,.heif,.jpg,.jpeg,.png,.webp">
-  <p id="status">선반 위로 사진을 끌어다 놓거나, 복사해서 붙여넣어도 됩니다.</p>
+  <input class="sr" type="file" id="cam" accept="image/*" capture="environment">
+  <p id="status">사진을 끌어다 놓거나 붙여넣어도 됩니다.</p>
 
   <div class="strip" id="strip" hidden></div>
 
@@ -636,14 +638,30 @@ async function addPhotos(files){
 }
 
 /* ── 조작 ──────────────────────────────────────────────────── */
-/* 선택창은 <label for="file">이 브라우저에게 직접 열게 한다.
+/* 선택창은 <label for>가 브라우저에게 직접 열게 한다.
    JS로 감춰둔 입력을 click()하는 방식은 환경에 따라 조용히 막힌다. */
-$('file').addEventListener('change', async () => {
-  const files = [...$('file').files];
-  $('file').value = '';
-  if (files.length) await addPhotos(files);
-  else say('고른 사진이 없어요');
-});
+let picked = false;
+for (const id of ['file','cam']){
+  $(id).addEventListener('change', async e => {
+    picked = true;
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (files.length) await addPhotos(files);
+    else say('고른 사진이 없어요');
+  });
+}
+
+/* 눌렀는데 선택창이 안 뜨는 환경이 있다 (앱 안에 박힌 화면 등).
+   창이 열리면 이 페이지는 포커스를 잃는다 — 그대로면 안 열린 것으로 보고 알려준다. */
+const HELP = '선택창이 안 열렸나요? 이 주소를 폰 브라우저(사파리·크롬)에서 직접 열면 됩니다. 앱 안에서는 사진 선택이 막히는 경우가 있어요.';
+for (const id of ['add','shoot']){
+  $(id).addEventListener('click', () => {
+    picked = false;
+    setTimeout(() => {
+      if (!picked && document.hasFocus() && document.visibilityState === 'visible') say(HELP, true);
+    }, 2500);
+  });
+}
 
 /* 끌어다 놓기 */
 const stageEl = document.querySelector('.stage');
