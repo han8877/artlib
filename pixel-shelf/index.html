@@ -98,6 +98,14 @@ header p{margin:0; font-size:13.5px; color:var(--ink-2); max-width:46ch}
 .btn.small{padding:7px 12px; font-size:12.5px; border-radius:8px}
 .btn:disabled{opacity:.45; cursor:not-allowed}
 .btnrow{display:flex; gap:9px; flex-wrap:wrap}
+label.btn{display:inline-block; text-align:center}
+.btn.busy{opacity:.6; pointer-events:none}
+/* 파일 입력은 display:none으로 감추면 안 된다 — 브라우저에 따라 선택창이 안 열린다.
+   화면에서만 보이지 않게 하고, <label for>로 눌러서 연다. */
+.sr{position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; clip:rect(0 0 0 0)}
+.stage.over{outline:3px dashed var(--wood); outline-offset:-5px}
+#status{margin:0; font-size:12.5px; color:var(--ink-2); min-height:1.3em}
+#status.bad{color:var(--danger)}
 
 /* ── 아이템 띠 ── */
 .strip{display:flex; gap:9px; overflow-x:auto; padding:3px 1px 8px}
@@ -163,10 +171,12 @@ input[type=range]{width:100%; accent-color:var(--wood)}
   </div>
 
   <div class="btnrow">
-    <button class="btn primary" id="add">＋ 사진 넣기</button>
+    <label class="btn primary" id="add" for="file">＋ 사진 넣기</label>
     <button class="btn" id="clear" hidden>전부 비우기</button>
   </div>
-  <input type="file" id="file" accept="image/*" multiple hidden>
+  <input class="sr" type="file" id="file" multiple
+         accept="image/*,.heic,.heif,.jpg,.jpeg,.png,.webp">
+  <p id="status">선반 위로 사진을 끌어다 놓거나, 복사해서 붙여넣어도 됩니다.</p>
 
   <div class="strip" id="strip" hidden></div>
 
@@ -267,16 +277,35 @@ function nearest(r,g,b){
 /* ── 변환 파이프라인 ───────────────────────────────────────── */
 const WORK = 520;   // 이만큼으로 줄여놓고 처리한다 (원본 그대로는 느리다)
 
+/* createImageBitmap이 못 읽는 형식(아이폰 HEIC 등)이 있어서 <img>로 한 번 더 시도한다 */
+async function decode(blob){
+  try {
+    const bmp = await createImageBitmap(blob, { imageOrientation:'from-image' });
+    return { src: bmp, done: () => bmp.close && bmp.close() };
+  } catch (_) {
+    const url = URL.createObjectURL(blob);
+    const im = new Image();
+    im.decoding = 'async';
+    await new Promise((res, rej) => {
+      im.onload = res;
+      im.onerror = () => rej(new Error('이 형식은 브라우저가 못 읽어요'));
+      im.src = url;
+    });
+    return { src: im, done: () => URL.revokeObjectURL(url) };
+  }
+}
+
 async function photoToSprite(blob, opts){
-  const bmp = await createImageBitmap(blob, { imageOrientation:'from-image' });
-  const s = Math.min(1, WORK / Math.max(bmp.width, bmp.height));
-  const w = Math.max(1, Math.round(bmp.width*s));
-  const h = Math.max(1, Math.round(bmp.height*s));
+  const { src: bmp, done } = await decode(blob);
+  const iw = bmp.width || bmp.naturalWidth, ih = bmp.height || bmp.naturalHeight;
+  const s = Math.min(1, WORK / Math.max(iw, ih));
+  const w = Math.max(1, Math.round(iw*s));
+  const h = Math.max(1, Math.round(ih*s));
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d', { willReadFrequently:true });
   ctx.drawImage(bmp, 0, 0, w, h);
-  if (bmp.close) bmp.close();
+  done();
 
   const img = ctx.getImageData(0, 0, w, h);
   if (opts.tol > 0) removeBackground(img, opts.tol);
@@ -565,38 +594,79 @@ function refresh(){
 }
 
 /* ── 변환 ──────────────────────────────────────────────────── */
+function say(msg, bad){
+  const el = $('status');
+  el.textContent = msg;
+  el.classList.toggle('bad', !!bad);
+}
+
 async function rebuild(it){
   try {
     it.sprite = await photoToSprite(it.photo, it.opts);
+    return true;
   } catch (e){
     console.warn('변환 실패', e);
-    toast('이 사진은 못 읽었어요');
+    say('사진을 못 읽었어요 — ' + (e && e.message ? e.message : '알 수 없는 오류'), true);
+    return false;
   }
 }
 async function addPhotos(files){
+  files = [...files].filter(f => f && (!f.type || f.type.startsWith('image/')));
+  if (!files.length){ say('이미지 파일이 아니에요', true); return; }
+
   const btn = $('add');
-  btn.disabled = true;
-  let done = 0;
+  btn.classList.add('busy');
+  let n = 0, ok = 0;
   for (const f of files){
-    btn.textContent = `변환 중… ${++done}/${files.length}`;
-    const it = { id: crypto.randomUUID(), photo: f, opts: { ...DEFAULTS }, order: Date.now() + done };
-    await rebuild(it);
-    items.push(it);
-    await dbPut({ id: it.id, photo: it.photo, opts: it.opts, order: it.order });
-    selected = it.id;
-    refresh();
+    btn.textContent = `변환 중… ${++n}/${files.length}`;
+    say(`${n}번째 사진을 픽셀로 바꾸는 중…`);
+    const it = { id: crypto.randomUUID(), photo: f, opts: { ...DEFAULTS }, order: Date.now() + n };
+    if (await rebuild(it)){
+      ok++;
+      items.push(it);
+      try { await dbPut({ id: it.id, photo: it.photo, opts: it.opts, order: it.order }); }
+      catch (e){ console.warn('저장 실패', e); }
+      selected = it.id;
+      refresh();
+    }
   }
-  btn.disabled = false;
+  btn.classList.remove('busy');
   btn.textContent = '＋ 사진 넣기';
+  if (ok) say(`${ok}장을 선반에 올렸어요. 예시 도트 옆에서 어떤지 보세요.`);
 }
 
 /* ── 조작 ──────────────────────────────────────────────────── */
-$('add').onclick = () => $('file').click();
-$('file').onchange = async () => {
+/* 선택창은 <label for="file">이 브라우저에게 직접 열게 한다.
+   JS로 감춰둔 입력을 click()하는 방식은 환경에 따라 조용히 막힌다. */
+$('file').addEventListener('change', async () => {
   const files = [...$('file').files];
   $('file').value = '';
   if (files.length) await addPhotos(files);
-};
+  else say('고른 사진이 없어요');
+});
+
+/* 끌어다 놓기 */
+const stageEl = document.querySelector('.stage');
+for (const t of ['dragenter','dragover']) {
+  document.addEventListener(t, e => { e.preventDefault(); stageEl.classList.add('over'); });
+}
+for (const t of ['dragleave','drop']) {
+  document.addEventListener(t, e => {
+    if (t === 'dragleave' && e.relatedTarget) return;
+    stageEl.classList.remove('over');
+  });
+}
+document.addEventListener('drop', async e => {
+  e.preventDefault();
+  const files = [...(e.dataTransfer ? e.dataTransfer.files : [])];
+  if (files.length) await addPhotos(files);
+});
+
+/* 붙여넣기 */
+document.addEventListener('paste', async e => {
+  const files = [...(e.clipboardData ? e.clipboardData.files : [])];
+  if (files.length) await addPhotos(files);
+});
 
 async function change(patch){
   const it = items.find(i => i.id === selected);
