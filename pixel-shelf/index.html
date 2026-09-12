@@ -60,6 +60,9 @@
 }
 
 *{box-sizing:border-box}
+/* hidden 속성이 display:flex를 이기도록. 아티팩트는 이 규칙이 기본으로 있지만
+   파일을 그냥 열었을 때도 같게 동작해야 한다. */
+[hidden]{display:none !important}
 body{
   margin:0; background:var(--paper); color:var(--ink);
   font-family:"IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
@@ -148,6 +151,33 @@ input[type=range]{width:100%; accent-color:var(--wood)}
 }
 .note b{color:var(--ink); font-weight:600}
 
+/* ── 손질 화면 ── */
+.editor{
+  position:fixed; inset:0; z-index:70; background:var(--paper);
+  display:flex; flex-direction:column; gap:12px;
+  padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+  overflow-y:auto;
+}
+.editor h2{font-size:15px; margin:0}
+.edwrap{position:relative; width:100%; max-width:520px; margin:0 auto}
+#edCanvas{
+  display:block; width:100%; height:auto; touch-action:none;
+  border:1px solid var(--line-2); border-radius:10px;
+  background:var(--surface-2); cursor:crosshair;
+}
+.tools{display:flex; gap:7px; max-width:520px; margin:0 auto; width:100%}
+.tools button{
+  flex:1; padding:10px 6px; border-radius:9px; border:1px solid var(--line-2);
+  background:var(--surface); font-size:13px; line-height:1.35;
+}
+.tools button.on{background:var(--wood); color:var(--wood-ink); border-color:var(--wood); font-weight:600}
+.edrow{display:flex; gap:8px; align-items:center; max-width:520px; margin:0 auto; width:100%}
+.edrow input[type=range]{flex:1; min-width:0}
+.edhint{
+  max-width:520px; margin:0 auto; width:100%;
+  font-size:12.5px; color:var(--ink-2); line-height:1.6;
+}
+
 .toast{
   position:fixed; left:50%; transform:translateX(-50%); bottom:26px; z-index:60;
   background:var(--ink); color:var(--paper); padding:10px 17px;
@@ -218,6 +248,7 @@ input[type=range]{width:100%; accent-color:var(--wood)}
     </div>
 
     <div class="btnrow">
+      <button class="btn small" id="trim">✂️ 손으로 다듬기</button>
       <button class="btn small" id="savePng">PNG로 저장</button>
       <button class="btn small" id="del" style="color:var(--danger)">이 아이템 지우기</button>
     </div>
@@ -238,6 +269,34 @@ input[type=range]{width:100%; accent-color:var(--wood)}
       결국 이 제약이에요.
     </p>
   </section>
+</div>
+
+<div class="editor" id="editor" hidden>
+  <h2>손으로 다듬기</h2>
+  <p class="edhint" id="edHint"></p>
+
+  <div class="edwrap"><canvas id="edCanvas"></canvas></div>
+
+  <div class="tools">
+    <button data-tool="erase" class="on">🩹 지우개<br><small>배경 잔여물 지우기</small></button>
+    <button data-tool="keep">↩︎ 되살리기<br><small>잘못 지워진 곳</small></button>
+    <button data-tool="crop">✂️ 크롭<br><small>끌어서 범위 지정</small></button>
+  </div>
+
+  <div class="edrow" id="brushRow">
+    <span style="font-size:12.5px; color:var(--ink-2); white-space:nowrap">붓 굵기</span>
+    <input type="range" id="brush" min="4" max="60" step="1" value="18">
+  </div>
+
+  <div class="edrow">
+    <button class="btn small" id="undo">되돌리기</button>
+    <button class="btn small" id="resetCrop">크롭 해제</button>
+    <button class="btn small" id="resetAll">자국 전부 지우기</button>
+  </div>
+
+  <div class="edrow">
+    <button class="btn primary" id="edDone" style="flex:1">완료</button>
+  </div>
 </div>
 
 <script>
@@ -318,12 +377,75 @@ async function loadWork(blob){
   return ctx.getImageData(0, 0, w, h);
 }
 
-const photoToSprite = async (blob, opts) => spriteFrom(await loadWork(blob), opts);
+const photoToSprite = async (blob, opts, edit) =>
+  spriteFrom(await loadWork(blob), opts, edit);
 
-function spriteFrom(work, opts){
-  const img = copyImage(work);
-  const w = img.width, h = img.height;
+const editOf = it => ({ crop: it.crop || null, strokes: it.strokes || [] });
+
+/* 크롭 영역을 잘라낸다. 잘라낸 뒤 배경을 지워야 화면 밖 잡동사니에
+   휘둘리지 않는다. */
+function cropOf(work, crop){
+  if (!crop) return { img: copyImage(work), ox:0, oy:0 };
+  const W = work.width, H = work.height;
+  const ox = Math.max(0, Math.round(crop.x*W));
+  const oy = Math.max(0, Math.round(crop.y*H));
+  const cw = Math.max(1, Math.min(W-ox, Math.round(crop.w*W)));
+  const ch = Math.max(1, Math.min(H-oy, Math.round(crop.h*H)));
+  const out = new ImageData(cw, ch);
+  for (let y=0; y<ch; y++){
+    const src = ((y+oy)*W + ox) * 4;
+    out.data.set(work.data.subarray(src, src + cw*4), y*cw*4);
+  }
+  return { img: out, ox, oy };
+}
+
+/* 자동 판정 결과를 원본 크기의 0/255 배열로 만든다.
+   편집 화면과 실제 변환이 똑같은 결과를 쓰도록 한 군데로 모았다. */
+function baseAlpha(work, opts, crop){
+  const a = new Uint8Array(work.width * work.height);
+  const { img, ox, oy } = cropOf(work, crop);
   if (opts.tol > 0){ removeBackground(img, opts.tol); keepMainParts(img); }
+  for (let y=0; y<img.height; y++) for (let x=0; x<img.width; x++){
+    if (img.data[(y*img.width + x)*4 + 3]) a[(y+oy)*work.width + (x+ox)] = 255;
+  }
+  return a;
+}
+
+/* 손으로 칠한 자국. 나중에 칠한 것이 이긴다. */
+function stampStroke(a, w, h, stroke){
+  const r = Math.max(1, stroke.r * Math.max(w,h));
+  const v = stroke.m === 'keep' ? 255 : 0;
+  const pts = stroke.pts;
+  for (let i=0; i<pts.length; i++){
+    const x1 = pts[i][0]*w, y1 = pts[i][1]*h;
+    if (i === 0){ disc(a, w, h, x1, y1, r, v); continue; }
+    const x0 = pts[i-1][0]*w, y0 = pts[i-1][1]*h;
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1-x0, y1-y0) / (r*0.5)));
+    for (let k=1; k<=steps; k++)
+      disc(a, w, h, x0 + (x1-x0)*k/steps, y0 + (y1-y0)*k/steps, r, v);
+  }
+}
+function disc(a, w, h, cx, cy, r, v){
+  const x0 = Math.max(0, Math.floor(cx-r)), x1 = Math.min(w-1, Math.ceil(cx+r));
+  const y0 = Math.max(0, Math.floor(cy-r)), y1 = Math.min(h-1, Math.ceil(cy+r));
+  const rr = r*r;
+  for (let y=y0; y<=y1; y++){
+    const dy = y-cy;
+    for (let x=x0; x<=x1; x++){
+      const dx = x-cx;
+      if (dx*dx + dy*dy <= rr) a[y*w+x] = v;
+    }
+  }
+}
+
+function spriteFrom(work, opts, edit){
+  edit = edit || { crop:null, strokes:[] };
+  const w = work.width, h = work.height;
+  const a = baseAlpha(work, opts, edit.crop);
+  for (const st of edit.strokes) stampStroke(a, w, h, st);
+
+  const img = copyImage(work);
+  for (let p=0; p<a.length; p++) img.data[p*4+3] = a[p];
 
   const box = bbox(img) || { x:0, y:0, w, h };
   const inner = opts.size - 2;
@@ -696,6 +818,10 @@ const dbDel = k => store('readwrite').then(s => new Promise((r,j)=>{ const q=s.d
 
 /* ── 상태 ──────────────────────────────────────────────────── */
 const DEFAULTS = { size:32, tol:28, boost:125, outline:1 };
+const record = it => ({
+  id: it.id, photo: it.photo, opts: it.opts, order: it.order,
+  crop: it.crop || null, strokes: it.strokes || []
+});
 let items = [];          // {id, photo:Blob, opts, order, sprite}
 let examples = makeExamples();
 let selected = null;
@@ -747,7 +873,7 @@ function say(msg, bad){
 
 async function rebuild(it){
   try {
-    it.sprite = await photoToSprite(it.photo, it.opts);
+    it.sprite = await photoToSprite(it.photo, it.opts, editOf(it));
     return true;
   } catch (e){
     console.warn('변환 실패', e);
@@ -769,12 +895,12 @@ async function addPhotos(files){
     try {
       const work = await loadWork(f);
       it.opts.tol = autoTol(work);          // 사진마다 알맞은 값이 다르다
-      it.sprite = spriteFrom(work, it.opts);
+      it.sprite = spriteFrom(work, it.opts, editOf(it));
     } catch (e){ /* 실패하면 아래 rebuild가 기본값으로 다시 해본다 */ }
     if (it.sprite || await rebuild(it)){
       ok++;
       items.push(it);
-      try { await dbPut({ id: it.id, photo: it.photo, opts: it.opts, order: it.order }); }
+      try { await dbPut(record(it)); }
       catch (e){ console.warn('저장 실패', e); }
       selected = it.id;
       refresh();
@@ -839,7 +965,7 @@ async function change(patch){
   if (!it) return;
   Object.assign(it.opts, patch);
   await rebuild(it);
-  await dbPut({ id: it.id, photo: it.photo, opts: it.opts, order: it.order });
+  await dbPut(record(it));
   refresh();
 }
 $('segSize').onclick = e => { const b = e.target.closest('button'); if (b) change({ size:+b.dataset.v }); };
@@ -860,6 +986,154 @@ $('tol').oninput   = e => { $('vTol').textContent = e.target.value; };
 $('tol').onchange  = e => change({ tol:+e.target.value });
 $('boost').oninput  = e => { $('vBoost').textContent = (e.target.value/100).toFixed(2) + '배'; };
 $('boost').onchange = e => change({ boost:+e.target.value });
+
+/* ── 손으로 다듬기 ─────────────────────────────────────────
+   자동으로 안 떨어지는 사진이 반드시 나온다. 그때 직접 고칠 수 있어야 한다.
+   크롭으로 범위를 좁히고, 지우개로 잔여물을 지우고, 되살리기로 파인 데를 메운다. */
+let ed = null;
+const edCv = $('edCanvas');
+const edCtx = edCv.getContext('2d', { willReadFrequently:true });
+
+const HINTS = {
+  erase: '남은 배경 위를 문지르세요. 지워진 곳은 흐리게 보입니다.',
+  keep:  '잘못 지워진 물건 위를 문지르면 되살아납니다.',
+  crop:  '물건 주위를 끌어서 네모를 그리세요. 바깥은 통째로 빠집니다.'
+};
+
+async function openEditor(it){
+  say('사진을 여는 중…');
+  let work;
+  try { work = await loadWork(it.photo); }
+  catch (e){ say('사진을 못 읽었어요', true); return; }
+
+  ed = { it, work, crop: it.crop || null, strokes: (it.strokes || []).slice(),
+         tool:'erase', drawing:false, cur:null, rect:null };
+  edCv.width = work.width; edCv.height = work.height;
+  $('editor').hidden = false;
+  setTool('erase');
+  recomputeBase();
+  say('');
+}
+
+function setTool(t){
+  ed.tool = t;
+  for (const b of document.querySelectorAll('.tools button'))
+    b.classList.toggle('on', b.dataset.tool === t);
+  $('brushRow').hidden = (t === 'crop');
+  $('edHint').textContent = HINTS[t];
+}
+
+function recomputeBase(){
+  ed.base = baseAlpha(ed.work, ed.it.opts, ed.crop);
+  replay();
+}
+function replay(){
+  ed.live = ed.base.slice();
+  for (const st of ed.strokes) stampStroke(ed.live, ed.work.width, ed.work.height, st);
+  paint();
+}
+
+function paint(){
+  const w = ed.work.width, h = ed.work.height;
+  const img = new ImageData(w, h);
+  const src = ed.work.data, dst = img.data;
+  for (let p=0; p<w*h; p++){
+    const i = p*4;
+    if (ed.live[p] === 255){
+      dst[i]=src[i]; dst[i+1]=src[i+1]; dst[i+2]=src[i+2]; dst[i+3]=255;
+    } else {
+      const x = p % w, y = (p - x) / w;                       // 빠질 곳은 체크무늬로
+      const base = (((x>>3) + (y>>3)) & 1) ? 214 : 180;
+      const L = src[i]*0.3 + src[i+1]*0.59 + src[i+2]*0.11;
+      const v = Math.round(base*0.78 + L*0.22);
+      dst[i]=v; dst[i+1]=v; dst[i+2]=v; dst[i+3]=255;
+    }
+  }
+  edCtx.putImageData(img, 0, 0);
+
+  const r = ed.rect || ed.crop;
+  if (r){
+    edCtx.save();
+    edCtx.strokeStyle = '#EBBE68'; edCtx.lineWidth = Math.max(2, w/180);
+    edCtx.setLineDash([w/40, w/40]);
+    edCtx.strokeRect(r.x*w, r.y*h, r.w*w, r.h*h);
+    edCtx.restore();
+  }
+}
+
+const edPos = e => {
+  const b = edCv.getBoundingClientRect();
+  return [ Math.min(1, Math.max(0, (e.clientX-b.left)/b.width)),
+           Math.min(1, Math.max(0, (e.clientY-b.top )/b.height)) ];
+};
+const brushR = () => +$('brush').value / Math.max(ed.work.width, ed.work.height);
+
+edCv.addEventListener('pointerdown', e => {
+  if (!ed) return;
+  edCv.setPointerCapture(e.pointerId);
+  ed.drawing = true;
+  const p = edPos(e);
+  if (ed.tool === 'crop'){ ed.anchor = p; ed.rect = { x:p[0], y:p[1], w:0, h:0 }; }
+  else {
+    ed.cur = { m: ed.tool, r: brushR(), pts:[p] };
+    stampStroke(ed.live, ed.work.width, ed.work.height, ed.cur);
+    paint();
+  }
+});
+
+edCv.addEventListener('pointermove', e => {
+  if (!ed || !ed.drawing) return;
+  const p = edPos(e);
+  if (ed.tool === 'crop'){
+    const a = ed.anchor;
+    ed.rect = { x:Math.min(a[0],p[0]), y:Math.min(a[1],p[1]),
+                w:Math.abs(p[0]-a[0]), h:Math.abs(p[1]-a[1]) };
+  } else {
+    const last = ed.cur.pts[ed.cur.pts.length-1];
+    stampStroke(ed.live, ed.work.width, ed.work.height,
+                { m:ed.cur.m, r:ed.cur.r, pts:[last, p] });   // 새 구간만 찍는다
+    ed.cur.pts.push(p);
+  }
+  paint();
+});
+
+function endStroke(){
+  if (!ed || !ed.drawing) return;
+  ed.drawing = false;
+  if (ed.tool === 'crop'){
+    if (ed.rect && ed.rect.w > 0.03 && ed.rect.h > 0.03){
+      ed.crop = ed.rect; ed.rect = null; recomputeBase();
+    } else { ed.rect = null; paint(); }
+  } else if (ed.cur){
+    ed.strokes.push(ed.cur); ed.cur = null;
+  }
+}
+edCv.addEventListener('pointerup', endStroke);
+edCv.addEventListener('pointercancel', endStroke);
+
+document.querySelector('.tools').onclick = e => {
+  const b = e.target.closest('button');
+  if (b && ed) setTool(b.dataset.tool);
+};
+$('undo').onclick = () => { if (ed && ed.strokes.length){ ed.strokes.pop(); replay(); } };
+$('resetCrop').onclick = () => { if (ed){ ed.crop = null; ed.rect = null; recomputeBase(); } };
+$('resetAll').onclick = () => { if (ed){ ed.strokes = []; replay(); } };
+
+$('trim').onclick = () => {
+  const it = items.find(i => i.id === selected);
+  if (it) openEditor(it);
+};
+$('edDone').onclick = async () => {
+  if (!ed) return;
+  const it = ed.it;
+  it.crop = ed.crop; it.strokes = ed.strokes;
+  $('editor').hidden = true;
+  ed = null;
+  it.sprite = spriteFrom(await loadWork(it.photo), it.opts, editOf(it));
+  try { await dbPut(record(it)); } catch (e){ console.warn('저장 실패', e); }
+  refresh();
+  say('다듬은 걸 반영했어요');
+};
 
 $('del').onclick = async () => {
   const it = items.find(i => i.id === selected);
