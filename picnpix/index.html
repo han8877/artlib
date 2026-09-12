@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- APP:START -->
-<title>MyPixar</title>
+<title>Pic&amp;Pix</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,7 +12,7 @@
 
 <style>
 /* ──────────────────────────────────────────────────────────────
-   MyPixar — 내 물건을 게임 에셋으로 뽑는 작업대
+   Pic&Pix — 내 물건을 게임 에셋으로 뽑아 내 가게에 진열하는 작업대
 
    어두운 한 가지 세계로 간다. 에셋 툴은 원래 어둡고, 그래야 픽셀이 산다.
    그래서 색을 테마별로 나누지 않고 전부 명시적으로 칠한다.
@@ -247,8 +247,8 @@ input[type=range]{
 <div class="wrap">
   <header class="top">
     <div>
-      <h1 class="mark">My<em>Pixar</em></h1>
-      <p class="tagline">소중한 물건을 찍으면 게임 에셋이 됩니다. 하나의 팔레트로 통일돼서, 여러 개를 한 선반에 올려도 한 세계의 물건처럼 보여요.</p>
+      <h1 class="mark">Pic<em>&amp;</em>Pix</h1>
+      <p class="tagline">소중한 물건을 찍으면 게임 에셋이 되어 내 가게에 진열됩니다. 하나의 팔레트로 통일돼서 한 세계의 물건처럼 보여요.</p>
     </div>
     <div class="build">asset forge</div>
   </header>
@@ -257,7 +257,7 @@ input[type=range]{
     <canvas id="scene" width="184" height="168"></canvas>
     <div class="stagebar">
       <span id="stageInfo">SAMPLE ×3 — 손으로 찍은 도트</span>
-      <button class="btn small" id="saveScene" hidden>장면 내보내기</button>
+      <button class="btn small" id="saveScene" hidden>가게 내보내기</button>
     </div>
   </div>
 
@@ -419,7 +419,7 @@ function setPalette(name){
   palName = PALETTES[name] ? name : '37';
   PALETTE = PALETTES[palName];
   RGB = PALETTE.map(hexRGB);
-  try { localStorage.setItem('mypixar.palette', palName); } catch (_) {}
+  try { localStorage.setItem('picnpix.palette', palName); } catch (_) {}
 }
 
 /* 팔레트에서 가장 가까운 색 찾기 (redmean — 사람 눈에 가깝게 맞춘 거리) */
@@ -840,53 +840,257 @@ function makeExamples(){
   ];
 }
 
-/* ── 장면 그리기 ──────────────────────────────────────────── */
-const SCENE_W = 184, CELL = 46, PER_SHELF = 4, TOP = 14;
+/* ── 방 ───────────────────────────────────────────────────────
+   아이소메트릭 가게. 벽 선반 · 매대 · 진열장 · 탁자 · 바구니에
+   내 에셋이 올라간다. 슬롯은 앞에서부터 채워지고, 남은 자리는 비워둔다.
+   전부 코드로 그린다 — 나중에 직접 그린 방으로 갈아끼우면 된다.
+   ─────────────────────────────────────────────────────────── */
+const ROOM = { W:320, H:248, cx:160, fy:100, hw:132, hh:66, wall:100 };
 const scene = document.getElementById('scene');
 
+/* 바닥 위의 점. u는 왼모서리→위모서리, v는 위모서리→오른모서리 방향 (둘 다 0~1) */
+const flo = (u,v) => [ ROOM.cx - ROOM.hw + (u+v)*ROOM.hw,
+                       ROOM.fy + ROOM.hh + (v-u)*ROOM.hh ];
+/* 벽 위의 점. t는 벽을 따라가는 위치, h는 바닥에서의 높이 */
+const wallR = (t,h) => [ ROOM.cx + t*ROOM.hw, ROOM.fy + t*ROOM.hh - h ];
+const wallL = (t,h) => [ ROOM.cx - ROOM.hw + t*ROOM.hw, ROOM.fy + ROOM.hh - t*ROOM.hh - h ];
+
+let g = null;
+const fill = c => { g.fillStyle = BASE[c]; };
+function poly(pts, c){
+  fill(c); g.beginPath();
+  pts.forEach(([x,y],i) => i ? g.lineTo(x,y) : g.moveTo(x,y));
+  g.closePath(); g.fill();
+}
+const box = (x,y,w,h,c) => { fill(c); g.fillRect(Math.round(x),Math.round(y),w,h); };
+
+/* 에셋이 놓일 자리. 앞에서부터 채운다. */
+let SLOTS = [];
+function buildSlots(){
+  const s = [];
+  const push = (p, max) => s.push({ x:p[0], y:p[1], max });
+
+  // 오른쪽 벽 선반 두 줄
+  for (const h of [64, 26])
+    for (let i=0; i<4; i++) push(wallR(0.20 + i*0.20, h), 34);
+  // 왼쪽 벽 선반 한 줄
+  for (let i=0; i<3; i++) push(wallL(0.24 + i*0.22, 58), 30);
+  // 매대 위
+  for (let i=0; i<3; i++) push(counterTop(0.26 + i*0.22), 30);
+  // 진열장 안
+  for (let i=0; i<2; i++) push(caseTop(0.34 + i*0.30), 15);
+  // 탁자 위
+  push(flo(0.38, 0.62), 20); push(flo(0.62, 0.80), 20);
+  // 바닥 바구니
+  push(flo(0.16, 0.80), 22); push(flo(0.30, 0.93), 22);
+
+  SLOTS = s;
+}
+const CT = { u0:0.12, u1:0.78, v0:0.16, v1:0.30, h:30 };   // 매대
+const counterTop = u => {
+  const p = flo(u, (CT.v0+CT.v1)/2); return [p[0], p[1] - CT.h];
+};
+const caseTop = u => {
+  const p = flo(u, CT.v1 - 0.02); return [p[0], p[1] - CT.h - 13];
+};
+
+/* ── 한 조각씩 그리기 ── */
+function drawFloor(){
+  poly([flo(1,0), flo(1,1), flo(0,1), flo(0,0)], 14);         // 테라코타
+  g.strokeStyle = BASE[13]; g.lineWidth = 1;
+  for (let k=1; k<8; k++){                                     // 타일 줄눈
+    const a = flo(k/8, 0), b = flo(k/8, 1);
+    g.beginPath(); g.moveTo(a[0]+.5,a[1]+.5); g.lineTo(b[0]+.5,b[1]+.5); g.stroke();
+    const c = flo(0, k/8), d = flo(1, k/8);
+    g.beginPath(); g.moveTo(c[0]+.5,c[1]+.5); g.lineTo(d[0]+.5,d[1]+.5); g.stroke();
+  }
+}
+
+function drawWall(at, flip){
+  const W = ROOM.wall, WAINS = 34;
+  poly([at(0,0), at(1,0), at(1,W), at(0,W)], flip ? 10 : 11);          // 벽면
+  poly([at(0,0), at(1,0), at(1,WAINS), at(0,WAINS)], flip ? 5 : 6);    // 굽도리 나무
+  poly([at(0,WAINS), at(1,WAINS), at(1,WAINS+3), at(0,WAINS+3)], flip ? 3 : 4);
+  for (let k=1; k<9; k++){                                             // 널 이음매
+    const p = at(k/9, 0), q = at(k/9, WAINS);
+    g.strokeStyle = BASE[flip?4:5]; g.beginPath();
+    g.moveTo(p[0]+.5,p[1]+.5); g.lineTo(q[0]+.5,q[1]+.5); g.stroke();
+  }
+  for (let k=1; k<16; k++){                                            // 벽지 줄무늬
+    const p = at(k/16, WAINS+3), q = at(k/16, W);
+    g.strokeStyle = BASE[flip?9:10]; g.beginPath();
+    g.moveTo(p[0]+.5,p[1]+.5); g.lineTo(q[0]+.5,q[1]+.5); g.stroke();
+  }
+}
+
+/* 벽에 붙는 선반 — 벽면과 같은 기울기의 널빤지 */
+function wallShelf(at, t0, t1, h, flip){
+  const T = 4;
+  poly([at(t0,h), at(t1,h), at(t1,h-T), at(t0,h-T)], 4);
+  poly([at(t0,h), at(t1,h), at(t1,h-1), at(t0,h-1)], 7);      // 윗면 하이라이트
+  poly([at(t0,h-T), at(t1,h-T), at(t1,h-T-1), at(t0,h-T-1)], 2);
+  for (const t of [t0+0.04, t1-0.04]){                          // 받침
+    const a = at(t, h-T), b = at(t, h-T-7);
+    poly([a, [a[0]+3,a[1]+1.5], [b[0]+3,b[1]+1.5], b], 3);
+  }
+}
+
+function drawWallDecor(){
+  // 왼쪽 벽 : 창문
+  const w0 = wallL(0.62, 92), w1 = wallL(0.90, 92), w2 = wallL(0.90, 56), w3 = wallL(0.62, 56);
+  poly([w0,w1,w2,w3], 3);
+  const i0 = wallL(0.645,88), i1 = wallL(0.875,88), i2 = wallL(0.875,60), i3 = wallL(0.645,60);
+  poly([i0,i1,i2,i3], 27);
+  poly([wallL(0.70,88), wallL(0.715,88), wallL(0.715,60), wallL(0.70,60)], 3);
+  poly([i0, i1, wallL(0.875,74), wallL(0.645,74)], 28);
+
+  // 왼쪽 벽 : 칠판
+  poly([wallL(0.16,88), wallL(0.44,88), wallL(0.44,62), wallL(0.16,62)], 3);
+  poly([wallL(0.175,85), wallL(0.425,85), wallL(0.425,65), wallL(0.175,65)], 19);
+  for (let k=0; k<3; k++){
+    const y = 80 - k*5;
+    poly([wallL(0.20,y), wallL(0.34+k*0.02,y), wallL(0.34+k*0.02,y-1.5), wallL(0.20,y-1.5)], 22);
+  }
+
+  // 왼쪽 벽 : 벽등
+  for (const t of [0.09, 0.52]){
+    const a = wallL(t, 84), b = wallL(t, 78);
+    poly([a,[a[0]+2,a[1]-1],[b[0]+2,b[1]-1],b], 2);
+    poly([[b[0]-3,b[1]],[b[0]+5,b[1]-4],[b[0]+5,b[1]+3],[b[0]-3,b[1]+6]], 18);
+  }
+  // 오른쪽 벽 : 선반 사이 작은 액자
+  const f0 = wallR(0.02, 56), f1 = wallR(0.10, 56);
+  poly([[f0[0],f0[1]],[f1[0],f1[1]],[f1[0],f1[1]-14],[f0[0],f0[1]-14]], 3);
+  poly([[f0[0]+1,f0[1]-2],[f1[0]-1,f1[1]-2],[f1[0]-1,f1[1]-12],[f0[0]+1,f0[1]-12]], 22);
+}
+
+/* 매대 — 벽과 나란한 상자 */
+function drawCounter(){
+  const tl = (u,v) => { const p = flo(u,v); return [p[0], p[1]-CT.h]; };
+  poly([flo(CT.u0,CT.v1), flo(CT.u1,CT.v1), tl(CT.u1,CT.v1), tl(CT.u0,CT.v1)], 4);  // 앞면
+  poly([flo(CT.u0,CT.v0), flo(CT.u0,CT.v1), tl(CT.u0,CT.v1), tl(CT.u0,CT.v0)], 3);  // 옆면
+  poly([tl(CT.u0,CT.v0), tl(CT.u1,CT.v0), tl(CT.u1,CT.v1), tl(CT.u0,CT.v1)], 6);    // 윗면
+  poly([tl(CT.u0,CT.v1), tl(CT.u1,CT.v1), flo(CT.u1,CT.v1-0.005), flo(CT.u0,CT.v1-0.005)], 7);
+  // 앞면 널 이음매 · 굽 · 몰딩
+  for (let k=1; k<8; k++){
+    const u = CT.u0 + k*(CT.u1-CT.u0)/8;
+    const a = flo(u, CT.v1), b = tl(u, CT.v1);
+    g.strokeStyle = BASE[3]; g.beginPath();
+    g.moveTo(a[0]+.5,a[1]+.5); g.lineTo(b[0]+.5,b[1]+.5); g.stroke();
+    g.strokeStyle = BASE[6]; g.beginPath();
+    g.moveTo(a[0]+1.5,a[1]+.5); g.lineTo(b[0]+1.5,b[1]+.5); g.stroke();
+  }
+  const dn = (u,v,d) => { const q = flo(u,v); return [q[0], q[1]-d]; };
+  poly([dn(CT.u0,CT.v1,5), dn(CT.u1,CT.v1,5), flo(CT.u1,CT.v1), flo(CT.u0,CT.v1)], 3);   // 굽
+  poly([dn(CT.u0,CT.v1,CT.h-4), dn(CT.u1,CT.v1,CT.h-4),
+        dn(CT.u1,CT.v1,CT.h-6), dn(CT.u0,CT.v1,CT.h-6)], 5);                              // 몰딩
+  poly([flo(CT.u0,CT.v0), flo(CT.u0,CT.v1), dn(CT.u0,CT.v1,5), dn(CT.u0,CT.v0,5)], 2);
+  // 진열장 — 유리를 덮으면 안에 놓은 에셋이 가려지므로 열린 틀로 짠다
+  const cu0 = 0.20, cu1 = 0.54, cv = CT.v1 - 0.015, ch = 17;
+  const ct = u => { const p = flo(u,cv); return [p[0], p[1]-CT.h-ch]; };
+  const cb = u => { const p = flo(u,cv); return [p[0], p[1]-CT.h]; };
+  poly([cb(cu0), cb(cu1), ct(cu1), ct(cu0)], 2);                              // 안쪽 그늘
+  poly([[cb(cu0)[0]+2,cb(cu0)[1]-2], [cb(cu1)[0]-2,cb(cu1)[1]-2],
+        [ct(cu1)[0]-2,ct(cu1)[1]+4], [ct(cu0)[0]+2,ct(cu0)[1]+4]], 9);        // 안쪽 벽
+  poly([ct(cu0), ct(cu1), [ct(cu1)[0],ct(cu1)[1]+3], [ct(cu0)[0],ct(cu0)[1]+3]], 3);  // 윗틀
+  poly([[ct(cu0)[0],ct(cu0)[1]+1], [ct(cu1)[0],ct(cu1)[1]+1], [ct(cu1)[0],ct(cu1)[1]+2], [ct(cu0)[0],ct(cu0)[1]+2]], 6);
+  poly([cb(cu0), [cb(cu0)[0]+2,cb(cu0)[1]+1], [ct(cu0)[0]+2,ct(cu0)[1]+1], ct(cu0)], 3);
+  poly([cb(cu1), [cb(cu1)[0]-2,cb(cu1)[1]-1], [ct(cu1)[0]-2,ct(cu1)[1]-1], ct(cu1)], 3);
+  poly([cb(cu0), cb(cu1), [cb(cu1)[0],cb(cu1)[1]-2], [cb(cu0)[0],cb(cu0)[1]-2]], 3);  // 아랫틀
+  // 금전등록기
+  const r = flo(0.68, (CT.v0+CT.v1)/2); const rx = r[0]-7, ry = r[1]-CT.h-14;
+  box(rx, ry+4, 15, 10, 33); box(rx+1, ry+5, 13, 4, 27);
+  box(rx+3, ry, 9, 5, 34); box(rx+4, ry+1, 7, 3, 11);
+}
+
+/* 주인 — 매대 뒤에 선다 (다리는 매대가 가린다) */
+function drawKeeper(){
+  const p = flo(0.46, CT.v0 - 0.05);
+  const x = Math.round(p[0]) - 8, y = Math.round(p[1]) - 58;
+  box(x+1, y+26, 15, 32, 11);           // 셔츠
+  box(x+2, y+36, 13, 22, 26);           // 앞치마
+  box(x+2, y+36, 13, 2,  25);
+  box(x-1, y+28, 4, 16, 11);            // 팔
+  box(x+14,y+28, 4, 16, 11);
+  box(x-1, y+42, 4, 5,  15);            // 손
+  box(x+14,y+42, 4, 5,  15);
+  box(x+4, y+11, 10, 16, 15);           // 얼굴
+  box(x+3, y+7,  12, 7,  1);            // 머리
+  box(x+3, y+13, 2, 6,  1);
+  box(x+13,y+13, 2, 6,  1);
+  box(x+6, y+2,  6, 6,  1);             // 묶은 머리
+  box(x+6, y+18, 2, 2,  0); box(x+11, y+18, 2, 2, 0);  // 눈
+  box(x+8, y+23, 3, 1,  13);            // 입
+  box(x+5, y+16, 1, 1,  14); box(x+13, y+16, 1, 1, 14);
+}
+
+function drawFurniture(){
+  const table = (u,v,rad) => {
+    const p = flo(u,v);
+    fill(3); g.beginPath(); g.ellipse(p[0], p[1]-2, rad*0.55, rad*0.30, 0, 0, 7); g.fill();
+    box(p[0]-2, p[1]-18, 4, 17, 3);
+    fill(5); g.beginPath(); g.ellipse(p[0], p[1]-18, rad, rad*0.52, 0, 0, 7); g.fill();
+    fill(7); g.beginPath(); g.ellipse(p[0], p[1]-19, rad*0.92, rad*0.46, 0, 0, 7); g.fill();
+  };
+  const chair = (u,v) => {
+    const p = flo(u,v), x = Math.round(p[0])-5, y = Math.round(p[1]);
+    box(x, y-8, 10, 3, 4); box(x+1, y-5, 2, 5, 3); box(x+7, y-5, 2, 5, 3);
+    box(x, y-20, 3, 13, 5); box(x+7, y-20, 3, 13, 5);
+    box(x, y-20, 10, 3, 6);
+  };
+  chair(0.24,0.60); chair(0.52,0.60); chair(0.38,0.46); chair(0.38,0.76);
+  table(0.38,0.62, 15);
+  chair(0.48,0.78); chair(0.76,0.78); chair(0.62,0.64);
+  table(0.62,0.80, 14);
+
+  const basket = (u,v) => {
+    const p = flo(u,v), x = Math.round(p[0])-9, y = Math.round(p[1]);
+    box(x, y-11, 18, 11, 5); box(x, y-11, 18, 2, 7);
+    for (let k=1; k<5; k++) box(x+k*3.6, y-9, 1, 9, 4);
+  };
+  basket(0.16,0.80); basket(0.30,0.93);
+}
+
 function drawScene(){
-  const list = items.length ? items : examples;
-  const rows = Math.max(2, Math.ceil(list.length / PER_SHELF));
-  const H = TOP + rows*CELL + 12;
-  scene.width = SCENE_W; scene.height = H;
-  const g = scene.getContext('2d');
+  scene.width = ROOM.W; scene.height = ROOM.H;
+  g = scene.getContext('2d');
   g.imageSmoothingEnabled = false;
+  g.fillStyle = '#100C14'; g.fillRect(0,0,ROOM.W,ROOM.H);
 
-  // 벽
-  g.fillStyle = BASE[11]; g.fillRect(0,0,SCENE_W,H);
-  g.fillStyle = BASE[10];
-  for (let x=4; x<SCENE_W; x+=12) g.fillRect(x, 0, 2, H-10);   // 벽지 줄무늬
-  // 걸레받이
-  g.fillStyle = BASE[8];  g.fillRect(0, H-10, SCENE_W, 10);
-  g.fillStyle = BASE[5];  g.fillRect(0, H-10, SCENE_W, 2);
-  g.fillStyle = BASE[3];  g.fillRect(0, H-3,  SCENE_W, 3);
+  drawFloor();
+  drawWall(wallL, true);
+  drawWall(wallR, false);
+  drawWallDecor();
+  wallShelf(wallR, 0.12, 0.96, 64, false);
+  wallShelf(wallR, 0.12, 0.96, 26, false);
+  wallShelf(wallL, 0.16, 0.80, 58, true);
 
-  // 선반 + 아이템
-  for (let r=0; r<rows; r++){
-    const y = TOP + (r+1)*CELL;
-    g.fillStyle = BASE[4]; g.fillRect(8, y, SCENE_W-16, 3);
-    g.fillStyle = BASE[6]; g.fillRect(8, y, SCENE_W-16, 1);
-    g.fillStyle = BASE[2]; g.fillRect(8, y+3, SCENE_W-16, 2);
-    g.fillStyle = BASE[3]; g.fillRect(11, y+5, 3, 3); g.fillRect(SCENE_W-14, y+5, 3, 3);
-  }
-  for (let i=0; i<list.length; i++){
-    const sp = list[i].sprite;
-    if (!sp) continue;
-    const row = Math.floor(i / PER_SHELF), col = i % PER_SHELF;
-    if (row >= rows) break;
-    const slot = (SCENE_W-16) / PER_SHELF;
-    const cx = 8 + slot*(col + .5);
-    const y  = TOP + (row+1)*CELL;
-    stamp(g, sp, Math.round(cx - sp.width/2), y - sp.height);
+  buildSlots();
+  const list = items.length ? items : examples;
+
+  // 벽 선반(0~10번 슬롯)은 매대보다 뒤에 있다
+  place(list, 0, 11);       // 벽 선반 — 매대보다 뒤
+  drawKeeper();
+  drawCounter();
+  place(list, 11, 16);      // 매대 위 · 진열장 안
+  drawFurniture();
+  place(list, 16, SLOTS.length);
+}
+
+function place(list, from, to){
+  for (let i=from; i<to && i<list.length; i++){
+    const sp = list[i].sprite, slot = SLOTS[i];
+    if (!sp || !slot) continue;
+    const k = Math.min(1, slot.max / sp.height);
+    const w = Math.max(1, Math.round(sp.width*k)), h = Math.max(1, Math.round(sp.height*k));
+    stampCv.width = sp.width; stampCv.height = sp.height;
+    stampCv.getContext('2d').putImageData(sp, 0, 0);
+    g.drawImage(stampCv, Math.round(slot.x - w/2), Math.round(slot.y - h), w, h);
   }
 }
-/* ImageData를 장면 위 원하는 자리에 찍는다 (putImageData는 자리를 덮어써서 못 쓴다) */
+
+/* ImageData를 원하는 자리에 찍는다 (putImageData는 자리를 덮어써서 못 쓴다) */
 const stampCv = document.createElement('canvas');
-function stamp(g, img, x, y){
-  stampCv.width = img.width; stampCv.height = img.height;
-  stampCv.getContext('2d').putImageData(img, 0, 0);
-  g.drawImage(stampCv, x, y);
-}
 function spriteCanvas(img){
   const c = document.createElement('canvas');
   c.width = img.width; c.height = img.height;
@@ -931,7 +1135,7 @@ function refresh(){
   for (const b of $('segPal').children) b.classList.toggle('on', b.dataset.v === palName);
 
   $('stageInfo').textContent = items.length
-    ? `ASSETS ×${items.length}`
+    ? `ASSETS ×${items.length} / ${SLOTS.length} SLOTS`
     : 'SAMPLE ×3 — 손으로 찍은 도트';
   $('clear').hidden = !items.length;
   $('saveScene').hidden = !items.length || !downloads;
@@ -1268,9 +1472,9 @@ let downloads = null;
 $('savePng').onclick = async () => {
   const it = items.find(i => i.id === selected);
   if (!it || !it.sprite){ say('저장할 아이템이 없어요', true); return; }
-  await offer(spriteCanvas(it.sprite), `mypixar-asset-${items.indexOf(it)+1}.png`);
+  await offer(spriteCanvas(it.sprite), `picnpix-asset-${items.indexOf(it)+1}.png`);
 };
-$('saveScene').onclick = () => offer(scene, 'mypixar-shelf.png');
+$('saveScene').onclick = () => offer(scene, 'picnpix-room.png');
 
 async function offer(canvas, filename){
   if (!downloads){
@@ -1301,8 +1505,9 @@ function toast(msg){
 /* ── 시작 ──────────────────────────────────────────────────── */
 (async function start(){
   try {
-    setPalette(localStorage.getItem('mypixar.palette')
-            || localStorage.getItem('palette') || '37');   // 예전 키도 읽어준다
+    setPalette(localStorage.getItem('picnpix.palette')
+            || localStorage.getItem('mypixar.palette')
+            || localStorage.getItem('palette') || '37');   // 예전 키들도 읽어준다
   } catch (_) {}
 
   try {
