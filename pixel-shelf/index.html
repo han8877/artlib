@@ -1,0 +1,690 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- APP:START -->
+<title>픽셀 선반</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Galmuri11:wght@400;700&display=swap">
+
+<style>
+:root{
+  --paper:#F4EEE3;
+  --surface:#FFFBF3;
+  --surface-2:#EAE1D1;
+  --ink:#2B211A;
+  --ink-2:#6A5B4C;
+  --ink-3:#9C8C79;
+  --line:#DED2BE;
+  --line-2:#C7B79E;
+  --wood:#7C5738;
+  --wood-ink:#FBF4E6;
+  --wood-soft:#EDE0CA;
+  --danger:#A24C39;
+  --shadow:0 1px 2px rgba(43,33,26,.07), 0 10px 28px rgba(43,33,26,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#191410;
+    --surface:#221B15;
+    --surface-2:#2C241C;
+    --ink:#F0E6D8;
+    --ink-2:#B3A491;
+    --ink-3:#7E7162;
+    --line:#352B22;
+    --line-2:#473A2E;
+    --wood:#C9A070;
+    --wood-ink:#241A15;
+    --wood-soft:#33281E;
+    --danger:#DC9478;
+    --shadow:0 1px 2px rgba(0,0,0,.45), 0 10px 28px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#191410;
+  --surface:#221B15;
+  --surface-2:#2C241C;
+  --ink:#F0E6D8;
+  --ink-2:#B3A491;
+  --ink-3:#7E7162;
+  --line:#352B22;
+  --line-2:#473A2E;
+  --wood:#C9A070;
+  --wood-ink:#241A15;
+  --wood-soft:#33281E;
+  --danger:#DC9478;
+  --shadow:0 1px 2px rgba(0,0,0,.45), 0 10px 28px rgba(0,0,0,.4);
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--paper); color:var(--ink);
+  font-family:"IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
+  font-size:15px; line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+button{font:inherit; color:inherit; cursor:pointer}
+:focus-visible{outline:2px solid var(--wood); outline-offset:2px; border-radius:4px}
+
+.wrap{max-width:620px; margin:0 auto; padding:22px 18px 60px; display:flex; flex-direction:column; gap:20px}
+
+header h1{
+  font-family:"Galmuri11","IBM Plex Sans KR",monospace;
+  font-size:22px; margin:0 0 6px; letter-spacing:.01em;
+}
+header p{margin:0; font-size:13.5px; color:var(--ink-2); max-width:46ch}
+
+/* ── 장면 ── */
+.stage{
+  border:1px solid var(--line-2); border-radius:12px; overflow:hidden;
+  background:var(--surface); box-shadow:var(--shadow); position:relative;
+}
+#scene{display:block; width:100%; height:auto; image-rendering:pixelated}
+.stagebar{
+  display:flex; align-items:center; gap:10px; justify-content:space-between;
+  padding:9px 12px; border-top:1px solid var(--line);
+  font-size:12px; color:var(--ink-3); background:var(--surface);
+}
+.stagebar b{color:var(--ink-2); font-weight:500}
+
+/* ── 버튼 ── */
+.btn{
+  padding:12px 18px; border-radius:10px; border:1px solid var(--line-2);
+  background:var(--surface); font-size:14.5px; font-weight:500;
+}
+.btn.primary{background:var(--wood); color:var(--wood-ink); border-color:var(--wood); font-weight:600}
+.btn.small{padding:7px 12px; font-size:12.5px; border-radius:8px}
+.btn:disabled{opacity:.45; cursor:not-allowed}
+.btnrow{display:flex; gap:9px; flex-wrap:wrap}
+
+/* ── 아이템 띠 ── */
+.strip{display:flex; gap:9px; overflow-x:auto; padding:3px 1px 8px}
+.tile{
+  flex:none; width:62px; height:62px; border-radius:10px; padding:5px;
+  border:1px solid var(--line-2); background:var(--surface-2);
+  display:grid; place-items:center;
+}
+.tile.sel{border-color:var(--wood); box-shadow:0 0 0 3px var(--wood-soft)}
+.tile img{max-width:100%; max-height:100%; image-rendering:pixelated}
+
+/* ── 조절판 ── */
+.panel{
+  border:1px solid var(--line); border-radius:12px; background:var(--surface);
+  padding:15px 16px; display:flex; flex-direction:column; gap:14px;
+}
+.panel h2{font-size:14px; margin:0; font-weight:600}
+.ctl{display:flex; flex-direction:column; gap:6px}
+.ctl .lab{display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink-2)}
+.ctl .lab b{font-weight:500; color:var(--ink-3); font-variant-numeric:tabular-nums}
+input[type=range]{width:100%; accent-color:var(--wood)}
+.seg{display:flex; gap:6px}
+.seg button{
+  flex:1; padding:8px; border-radius:8px; border:1px solid var(--line-2);
+  background:var(--paper); font-size:13px;
+}
+.seg button.on{background:var(--wood); color:var(--wood-ink); border-color:var(--wood); font-weight:600}
+
+/* ── 팔레트 ── */
+.pal{display:flex; flex-wrap:wrap; gap:3px}
+.pal i{width:17px; height:17px; border-radius:3px; display:block}
+
+.note{
+  font-size:12.5px; color:var(--ink-2); line-height:1.6;
+  background:var(--surface); border:1px solid var(--line);
+  border-left:3px solid var(--wood);
+  border-radius:0 10px 10px 0; padding:12px 14px; margin:0;
+}
+.note b{color:var(--ink); font-weight:600}
+
+.toast{
+  position:fixed; left:50%; transform:translateX(-50%); bottom:26px; z-index:60;
+  background:var(--ink); color:var(--paper); padding:10px 17px;
+  border-radius:100px; font-size:13.5px; box-shadow:var(--shadow); pointer-events:none;
+}
+</style>
+</head>
+
+<body>
+
+<div class="wrap">
+  <header>
+    <h1>픽셀 선반</h1>
+    <p>사진을 찍어 넣으면 하나의 팔레트로 통일된 픽셀 아이템이 됩니다. 확인할 건 하나 — <b>여러 개를 한 선반에 올렸을 때 한 세트처럼 보이는가.</b></p>
+  </header>
+
+  <div class="stage">
+    <canvas id="scene" width="184" height="168"></canvas>
+    <div class="stagebar">
+      <span id="stageInfo">예시 3개 — 직접 그린 도트입니다</span>
+      <button class="btn small" id="saveScene" hidden>장면 저장</button>
+    </div>
+  </div>
+
+  <div class="btnrow">
+    <button class="btn primary" id="add">＋ 사진 넣기</button>
+    <button class="btn" id="clear" hidden>전부 비우기</button>
+  </div>
+  <input type="file" id="file" accept="image/*" multiple hidden>
+
+  <div class="strip" id="strip" hidden></div>
+
+  <section class="panel" id="panel" hidden>
+    <h2 id="panelTitle">아이템 조절</h2>
+
+    <div class="ctl">
+      <span class="lab">디테일</span>
+      <div class="seg" id="segSize">
+        <button data-v="24">거칠게 24</button>
+        <button data-v="32">보통 32</button>
+        <button data-v="40">곱게 40</button>
+      </div>
+    </div>
+
+    <div class="ctl">
+      <span class="lab">배경 지우기 <b id="vTol"></b></span>
+      <input type="range" id="tol" min="0" max="100" step="1">
+    </div>
+
+    <div class="ctl">
+      <span class="lab">색 진하게 <b id="vBoost"></b></span>
+      <input type="range" id="boost" min="80" max="200" step="5">
+    </div>
+
+    <div class="ctl">
+      <span class="lab">외곽선</span>
+      <div class="seg" id="segLine">
+        <button data-v="1">두르기</button>
+        <button data-v="0">없이</button>
+      </div>
+    </div>
+
+    <div class="btnrow">
+      <button class="btn small" id="savePng">PNG로 저장</button>
+      <button class="btn small" id="del" style="color:var(--danger)">이 아이템 지우기</button>
+    </div>
+  </section>
+
+  <p class="note">
+    <b>배경이 단순할수록 잘 됩니다.</b> 벽·책상·바닥처럼 한 가지 색 위에 물건을 놓고 찍어보세요.
+    복잡한 배경은 “배경 지우기”를 올려도 잘 안 떨어집니다 — 이건 AI가 아니라 가장자리에서부터
+    비슷한 색을 지워나가는 방식이라서요.
+  </p>
+
+  <section class="panel">
+    <h2>이 선반이 쓰는 색 — 37개뿐</h2>
+    <div class="pal" id="pal"></div>
+    <p style="margin:0; font-size:12.5px; color:var(--ink-2); line-height:1.6">
+      모든 아이템이 이 색들로만 그려집니다. 사진에서 왔어도 한 세트처럼 보이게 만드는 건
+      결국 이 제약이에요.
+    </p>
+  </section>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════
+   픽셀 선반 — 사진 → 픽셀 아이템 변환기
+
+   게임을 만들기 전에 딱 하나만 확인하려고 만든 도구다.
+   "사진을 자동 변환한 아이템이, 여러 개 모아놨을 때 한 세트로 보이는가?"
+
+   AI도 서버도 쓰지 않는다. 전부 브라우저 안에서 도는 이미지 처리다.
+     사진 → 가장자리부터 배경 지우기 → 잘라내기 → 격자로 줄이기
+        → 고정 팔레트로 색 강제 → 외곽선
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── 팔레트 : 이 37색이 전부다 ───────────────────────────────── */
+const PALETTE = [
+  '#241A15','#392A21','#4E3A2C',                                  // 어둠 · 외곽선
+  '#63452F','#7C5738','#976B44','#B08355','#C9A070','#DFBE90',    // 나무
+  '#E9D5B4','#F3E5CB','#FBF4E6',                                  // 크림 · 종이
+  '#7E342A','#A24C39','#C26B4F','#DC9478',                        // 붉은색
+  '#B4762B','#D29A3C','#EBBE68',                                  // 주황 · 금
+  '#37483A','#4E6A4C','#6C8C64','#93AD84','#BCCCA4',              // 초록
+  '#2B3F4C','#3E5F73','#58849B','#83AEC2','#B2CFDB',              // 청록 · 파랑
+  '#4E3549','#77526A','#A47B8E','#CBA6B0',                        // 보라 · 분홍
+  '#463F39','#665D53','#8C8275','#B5AA99'                         // 따뜻한 회색
+];
+const RGB = PALETTE.map(h => [
+  parseInt(h.slice(1,3),16), parseInt(h.slice(3,5),16), parseInt(h.slice(5,7),16)
+]);
+const OUTLINE = RGB[0];
+
+/* 팔레트에서 가장 가까운 색 찾기 (redmean — 사람 눈에 가깝게 맞춘 거리) */
+function nearest(r,g,b){
+  let best = 0, bd = Infinity;
+  for (let i=0;i<RGB.length;i++){
+    const p = RGB[i];
+    const rm = (r + p[0]) / 2;
+    const dr = r-p[0], dg = g-p[1], db = b-p[2];
+    const d = (2+rm/256)*dr*dr + 4*dg*dg + (2+(255-rm)/256)*db*db;
+    if (d < bd){ bd = d; best = i; }
+  }
+  return RGB[best];
+}
+
+/* ── 변환 파이프라인 ───────────────────────────────────────── */
+const WORK = 520;   // 이만큼으로 줄여놓고 처리한다 (원본 그대로는 느리다)
+
+async function photoToSprite(blob, opts){
+  const bmp = await createImageBitmap(blob, { imageOrientation:'from-image' });
+  const s = Math.min(1, WORK / Math.max(bmp.width, bmp.height));
+  const w = Math.max(1, Math.round(bmp.width*s));
+  const h = Math.max(1, Math.round(bmp.height*s));
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = h;
+  const ctx = cv.getContext('2d', { willReadFrequently:true });
+  ctx.drawImage(bmp, 0, 0, w, h);
+  if (bmp.close) bmp.close();
+
+  const img = ctx.getImageData(0, 0, w, h);
+  if (opts.tol > 0) removeBackground(img, opts.tol);
+
+  const box = bbox(img) || { x:0, y:0, w, h };
+  const inner = opts.size - 2;
+  const sc = inner / Math.max(box.w, box.h);
+  const tw = Math.max(1, Math.round(box.w*sc));
+  const th = Math.max(1, Math.round(box.h*sc));
+
+  const small = downsample(img, box, tw, th);
+  quantize(small, opts.boost/100);
+  return opts.outline ? withOutline(small) : withPad(small);
+}
+
+/* 가장자리 색을 배경으로 보고, 거기서부터 번져 들어가며 지운다.
+   전역 색 비교가 아니라 번지기(flood fill)라서, 물건 안에 같은 색이 있어도
+   구멍이 뚫리지 않는다. */
+function removeBackground(img, tol){
+  const { width:w, height:h, data:d } = img;
+  let r=0, g=0, b=0, n=0;
+  const take = (x,y) => { const i=(y*w+x)*4; r+=d[i]; g+=d[i+1]; b+=d[i+2]; n++; };
+  for (let x=0;x<w;x++){ take(x,0); take(x,h-1); }
+  for (let y=0;y<h;y++){ take(0,y); take(w-1,y); }
+  r/=n; g/=n; b/=n;
+
+  const lim = 3 * Math.pow(tol*2.2, 2);
+  const seen = new Uint8Array(w*h);
+  const queue = [];
+  const push = (x,y) => {
+    if (x<0 || y<0 || x>=w || y>=h) return;
+    const p = y*w + x;
+    if (seen[p]) return;
+    const i = p*4;
+    const dr=d[i]-r, dg=d[i+1]-g, db=d[i+2]-b;
+    if (dr*dr + dg*dg + db*db > lim) return;
+    seen[p] = 1; queue.push(p);
+  };
+  for (let x=0;x<w;x++){ push(x,0); push(x,h-1); }
+  for (let y=0;y<h;y++){ push(0,y); push(w-1,y); }
+  for (let k=0;k<queue.length;k++){
+    const p = queue[k], x = p % w, y = (p - x) / w;
+    d[p*4+3] = 0;
+    push(x+1,y); push(x-1,y); push(x,y+1); push(x,y-1);
+  }
+}
+
+function bbox(img){
+  const { width:w, height:h, data:d } = img;
+  let x0=w, y0=h, x1=-1, y1=-1;
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++){
+    if (d[(y*w+x)*4+3] > 8){
+      if (x<x0) x0=x; if (x>x1) x1=x;
+      if (y<y0) y0=y; if (y>y1) y1=y;
+    }
+  }
+  if (x1 < 0) return null;
+  return { x:x0, y:y0, w:x1-x0+1, h:y1-y0+1 };
+}
+
+/* 격자로 줄이기. 반투명 가장자리는 잘라내서 픽셀 경계를 또렷하게 만든다. */
+function downsample(img, box, tw, th){
+  const { width:w, data:d } = img;
+  const out = new ImageData(tw, th), o = out.data;
+  for (let ty=0; ty<th; ty++){
+    const ya = box.y + Math.floor(ty*box.h/th);
+    const yb = Math.max(box.y + Math.floor((ty+1)*box.h/th), ya+1);
+    for (let tx=0; tx<tw; tx++){
+      const xa = box.x + Math.floor(tx*box.w/tw);
+      const xb = Math.max(box.x + Math.floor((tx+1)*box.w/tw), xa+1);
+      let r=0,g=0,b=0,a=0,n=0;
+      for (let y=ya; y<yb; y++) for (let x=xa; x<xb; x++){
+        const i = (y*w+x)*4, al = d[i+3]/255;
+        r += d[i]*al; g += d[i+1]*al; b += d[i+2]*al; a += al; n++;
+      }
+      const j = (ty*tw+tx)*4;
+      if (a > 0){ o[j]=r/a; o[j+1]=g/a; o[j+2]=b/a; }
+      o[j+3] = (a/n) > 0.45 ? 255 : 0;
+    }
+  }
+  return out;
+}
+
+/* 채도를 살짝 올린 뒤 팔레트에 붙인다.
+   그냥 붙이면 사진 특유의 탁한 색이 회색 쪽으로 몰려서 물건이 흐릿해진다. */
+function quantize(img, boost){
+  const d = img.data;
+  for (let i=0; i<d.length; i+=4){
+    if (d[i+3] === 0) continue;
+    const L = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+    const r = clamp(L + (d[i]  -L)*boost);
+    const g = clamp(L + (d[i+1]-L)*boost);
+    const b = clamp(L + (d[i+2]-L)*boost);
+    const c = nearest(r,g,b);
+    d[i]=c[0]; d[i+1]=c[1]; d[i+2]=c[2];
+  }
+}
+const clamp = v => v < 0 ? 0 : v > 255 ? 255 : v;
+
+function withPad(src){
+  const w = src.width+2, h = src.height+2;
+  const out = new ImageData(w,h);
+  blit(src, out, 1, 1);
+  return out;
+}
+/* 비어 있는 칸이 물건에 닿아 있으면 거기에 외곽선을 찍는다 */
+function withOutline(src){
+  const out = withPad(src);
+  const { width:w, height:h, data:d } = out;
+  const solid = (x,y) => x>=0 && y>=0 && x<w && y<h && d[(y*w+x)*4+3] > 0;
+  const edges = [];
+  for (let y=0;y<h;y++) for (let x=0;x<w;x++){
+    if (solid(x,y)) continue;
+    if (solid(x+1,y)||solid(x-1,y)||solid(x,y+1)||solid(x,y-1)) edges.push(y*w+x);
+  }
+  for (const p of edges){
+    const i = p*4;
+    d[i]=OUTLINE[0]; d[i+1]=OUTLINE[1]; d[i+2]=OUTLINE[2]; d[i+3]=255;
+  }
+  return out;
+}
+function blit(src, dst, ox, oy){
+  for (let y=0;y<src.height;y++) for (let x=0;x<src.width;x++){
+    const a = (y*src.width+x)*4, b = ((y+oy)*dst.width + x+ox)*4;
+    dst.data[b]=src.data[a]; dst.data[b+1]=src.data[a+1];
+    dst.data[b+2]=src.data[a+2]; dst.data[b+3]=src.data[a+3];
+  }
+}
+
+/* ── 예시 아이템 : 손으로 찍은 도트 ─────────────────────────
+   비교 기준선이다. 사진에서 변환한 게 이것들 옆에서 버티는지 보면 된다. */
+function makeExamples(){
+  const P = i => RGB[i];
+  const paint = (w,h,fn) => {
+    const img = new ImageData(w,h);
+    const set = (x,y,c) => {
+      if (x<0||y<0||x>=w||y>=h) return;
+      const i=(y*w+x)*4; img.data[i]=c[0]; img.data[i+1]=c[1]; img.data[i+2]=c[2]; img.data[i+3]=255;
+    };
+    const rect = (x,y,ww,hh,c) => { for(let j=0;j<hh;j++) for(let i=0;i<ww;i++) set(x+i,y+j,c); };
+    fn(set, rect);
+    return withOutline(img);
+  };
+
+  // 머그컵
+  const mug = paint(16,16,(set,rect)=>{
+    rect(3,4,9,10,P(10));            // 몸통
+    rect(3,4,9,2,P(27));             // 위쪽 띠
+    rect(4,6,7,1,P(9));              // 안쪽 그림자
+    rect(3,12,9,2,P(9));
+    rect(12,6,2,1,P(10)); rect(13,7,1,3,P(10)); rect(12,10,2,1,P(10));  // 손잡이
+  });
+
+  // 책 세 권
+  const books = paint(16,16,(set,rect)=>{
+    rect(2,3,3,12,P(13)); rect(2,3,3,1,P(15)); rect(3,6,1,6,P(11));
+    rect(6,5,3,10,P(26)); rect(6,5,3,1,P(28)); rect(7,8,1,4,P(11));
+    rect(10,4,4,11,P(21)); rect(10,4,4,1,P(22)); rect(11,7,2,5,P(11));
+  });
+
+  // 화분
+  const plant = paint(16,18,(set,rect)=>{
+    rect(5,12,6,5,P(14)); rect(5,12,6,1,P(15)); rect(4,11,8,2,P(15));   // 화분
+    rect(7,7,2,5,P(20));                                                 // 줄기
+    rect(4,5,4,3,P(21)); rect(3,6,1,2,P(22)); rect(5,4,2,1,P(22));       // 잎 왼쪽
+    rect(9,6,4,3,P(21)); rect(12,7,1,2,P(22)); rect(9,5,2,1,P(23));      // 잎 오른쪽
+    rect(6,2,4,3,P(22)); rect(7,1,2,1,P(23));                            // 잎 위
+  });
+
+  return [
+    { id:'ex-mug',   sprite:mug,   example:true },
+    { id:'ex-books', sprite:books, example:true },
+    { id:'ex-plant', sprite:plant, example:true }
+  ];
+}
+
+/* ── 장면 그리기 ──────────────────────────────────────────── */
+const SCENE_W = 184, CELL = 46, PER_SHELF = 4, TOP = 14;
+const scene = document.getElementById('scene');
+
+function drawScene(){
+  const list = items.length ? items : examples;
+  const rows = Math.max(2, Math.ceil(list.length / PER_SHELF));
+  const H = TOP + rows*CELL + 12;
+  scene.width = SCENE_W; scene.height = H;
+  const g = scene.getContext('2d');
+  g.imageSmoothingEnabled = false;
+
+  // 벽
+  g.fillStyle = PALETTE[11]; g.fillRect(0,0,SCENE_W,H);
+  g.fillStyle = PALETTE[10];
+  for (let x=4; x<SCENE_W; x+=12) g.fillRect(x, 0, 2, H-10);   // 벽지 줄무늬
+  // 걸레받이
+  g.fillStyle = PALETTE[8];  g.fillRect(0, H-10, SCENE_W, 10);
+  g.fillStyle = PALETTE[5];  g.fillRect(0, H-10, SCENE_W, 2);
+  g.fillStyle = PALETTE[3];  g.fillRect(0, H-3,  SCENE_W, 3);
+
+  // 선반 + 아이템
+  for (let r=0; r<rows; r++){
+    const y = TOP + (r+1)*CELL;
+    g.fillStyle = PALETTE[4]; g.fillRect(8, y, SCENE_W-16, 3);
+    g.fillStyle = PALETTE[6]; g.fillRect(8, y, SCENE_W-16, 1);
+    g.fillStyle = PALETTE[2]; g.fillRect(8, y+3, SCENE_W-16, 2);
+    g.fillStyle = PALETTE[3]; g.fillRect(11, y+5, 3, 3); g.fillRect(SCENE_W-14, y+5, 3, 3);
+  }
+  for (let i=0; i<list.length; i++){
+    const sp = list[i].sprite;
+    if (!sp) continue;
+    const row = Math.floor(i / PER_SHELF), col = i % PER_SHELF;
+    if (row >= rows) break;
+    const slot = (SCENE_W-16) / PER_SHELF;
+    const cx = 8 + slot*(col + .5);
+    const y  = TOP + (row+1)*CELL;
+    stamp(g, sp, Math.round(cx - sp.width/2), y - sp.height);
+  }
+}
+/* ImageData를 장면 위 원하는 자리에 찍는다 (putImageData는 자리를 덮어써서 못 쓴다) */
+const stampCv = document.createElement('canvas');
+function stamp(g, img, x, y){
+  stampCv.width = img.width; stampCv.height = img.height;
+  stampCv.getContext('2d').putImageData(img, 0, 0);
+  g.drawImage(stampCv, x, y);
+}
+function spriteURL(img){
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  c.getContext('2d').putImageData(img, 0, 0);
+  return c.toDataURL('image/png');
+}
+
+/* ── 저장소 ────────────────────────────────────────────────── */
+const DB='pixelshelf', ST='items'; let _db;
+const openDB = () => _db ? Promise.resolve(_db) : new Promise((res,rej)=>{
+  const q = indexedDB.open(DB,1);
+  q.onupgradeneeded = () => q.result.createObjectStore(ST,{keyPath:'id'});
+  q.onsuccess = () => { _db=q.result; res(_db); };
+  q.onerror = () => rej(q.error);
+});
+const store = m => openDB().then(db => db.transaction(ST,m).objectStore(ST));
+const dbAll = () => store('readonly').then(s => new Promise((r,j)=>{ const q=s.getAll(); q.onsuccess=()=>r(q.result); q.onerror=()=>j(q.error); }));
+const dbPut = v => store('readwrite').then(s => new Promise((r,j)=>{ const q=s.put(v); q.onsuccess=()=>r(); q.onerror=()=>j(q.error); }));
+const dbDel = k => store('readwrite').then(s => new Promise((r,j)=>{ const q=s.delete(k); q.onsuccess=()=>r(); q.onerror=()=>j(q.error); }));
+
+/* ── 상태 ──────────────────────────────────────────────────── */
+const DEFAULTS = { size:32, tol:28, boost:125, outline:1 };
+let items = [];          // {id, photo:Blob, opts, order, sprite}
+let examples = makeExamples();
+let selected = null;
+const $ = id => document.getElementById(id);
+
+/* ── 화면 갱신 ─────────────────────────────────────────────── */
+function refresh(){
+  drawScene();
+
+  $('stageInfo').textContent = items.length
+    ? `내 물건 ${items.length}개`
+    : '예시 3개 — 직접 그린 도트입니다';
+  $('clear').hidden = !items.length;
+  $('saveScene').hidden = !items.length || !downloads;
+
+  const strip = $('strip');
+  strip.hidden = !items.length;
+  strip.innerHTML = '';
+  for (const it of items){
+    const b = document.createElement('button');
+    b.className = 'tile' + (selected === it.id ? ' sel' : '');
+    b.title = '조절하기';
+    if (it.sprite){
+      const im = document.createElement('img');
+      im.src = spriteURL(it.sprite); im.alt = '';
+      b.appendChild(im);
+    }
+    b.onclick = () => { selected = it.id; refresh(); };
+    strip.appendChild(b);
+  }
+
+  const it = items.find(i => i.id === selected);
+  $('panel').hidden = !it;
+  if (!it) return;
+
+  $('panelTitle').textContent = `아이템 ${items.indexOf(it)+1} 조절`;
+  for (const b of $('segSize').children) b.classList.toggle('on', +b.dataset.v === it.opts.size);
+  for (const b of $('segLine').children) b.classList.toggle('on', +b.dataset.v === it.opts.outline);
+  $('tol').value = it.opts.tol;      $('vTol').textContent = it.opts.tol;
+  $('boost').value = it.opts.boost;  $('vBoost').textContent = (it.opts.boost/100).toFixed(2) + '배';
+}
+
+/* ── 변환 ──────────────────────────────────────────────────── */
+async function rebuild(it){
+  try {
+    it.sprite = await photoToSprite(it.photo, it.opts);
+  } catch (e){
+    console.warn('변환 실패', e);
+    toast('이 사진은 못 읽었어요');
+  }
+}
+async function addPhotos(files){
+  const btn = $('add');
+  btn.disabled = true;
+  let done = 0;
+  for (const f of files){
+    btn.textContent = `변환 중… ${++done}/${files.length}`;
+    const it = { id: crypto.randomUUID(), photo: f, opts: { ...DEFAULTS }, order: Date.now() + done };
+    await rebuild(it);
+    items.push(it);
+    await dbPut({ id: it.id, photo: it.photo, opts: it.opts, order: it.order });
+    selected = it.id;
+    refresh();
+  }
+  btn.disabled = false;
+  btn.textContent = '＋ 사진 넣기';
+}
+
+/* ── 조작 ──────────────────────────────────────────────────── */
+$('add').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const files = [...$('file').files];
+  $('file').value = '';
+  if (files.length) await addPhotos(files);
+};
+
+async function change(patch){
+  const it = items.find(i => i.id === selected);
+  if (!it) return;
+  Object.assign(it.opts, patch);
+  await rebuild(it);
+  await dbPut({ id: it.id, photo: it.photo, opts: it.opts, order: it.order });
+  refresh();
+}
+$('segSize').onclick = e => { const b = e.target.closest('button'); if (b) change({ size:+b.dataset.v }); };
+$('segLine').onclick = e => { const b = e.target.closest('button'); if (b) change({ outline:+b.dataset.v }); };
+
+/* 슬라이더는 놓는 순간에만 다시 계산한다 (끄는 동안 매번 돌리면 버벅인다) */
+$('tol').oninput   = e => { $('vTol').textContent = e.target.value; };
+$('tol').onchange  = e => change({ tol:+e.target.value });
+$('boost').oninput  = e => { $('vBoost').textContent = (e.target.value/100).toFixed(2) + '배'; };
+$('boost').onchange = e => change({ boost:+e.target.value });
+
+$('del').onclick = async () => {
+  const it = items.find(i => i.id === selected);
+  if (!it) return;
+  await dbDel(it.id);
+  items = items.filter(i => i.id !== it.id);
+  selected = items.length ? items[items.length-1].id : null;
+  refresh();
+};
+$('clear').onclick = async () => {
+  if (!confirm('아이템을 전부 지울까요?')) return;
+  for (const it of items) await dbDel(it.id);
+  items = []; selected = null; refresh();
+};
+
+/* ── 저장 (아티팩트로 열었을 때만) ─────────────────────────── */
+let downloads = null;
+$('savePng').onclick = async () => {
+  const it = items.find(i => i.id === selected);
+  if (!it || !it.sprite){ toast('저장할 아이템이 없어요'); return; }
+  if (!downloads){ toast('여기서는 저장이 안 돼요'); return; }
+  await offer(spriteURL(it.sprite), `픽셀아이템-${items.indexOf(it)+1}.png`);
+};
+$('saveScene').onclick = async () => {
+  if (!downloads) return;
+  await offer(scene.toDataURL('image/png'), '픽셀선반.png');
+};
+async function offer(dataURL, filename){
+  try {
+    const blob = await (await fetch(dataURL)).blob();
+    await downloads.save({ filename, data: blob });
+    toast('저장했어요');
+  } catch (err){
+    if (err && err.code === 'declined') return;
+    toast('저장에 실패했어요');
+  }
+}
+
+/* ── 자잘한 것 ─────────────────────────────────────────────── */
+let tt;
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(t => t.remove());
+  const el = document.createElement('div');
+  el.className = 'toast'; el.setAttribute('role','status'); el.textContent = msg;
+  document.body.appendChild(el);
+  clearTimeout(tt); tt = setTimeout(() => el.remove(), 2000);
+}
+
+/* ── 시작 ──────────────────────────────────────────────────── */
+(async function start(){
+  $('pal').innerHTML = PALETTE.map(c => `<i style="background:${c}"></i>`).join('');
+
+  try {
+    const rows = (await dbAll()).sort((a,b) => a.order - b.order);
+    for (const row of rows){
+      const it = { ...row, opts: { ...DEFAULTS, ...row.opts } };
+      await rebuild(it);
+      items.push(it);
+    }
+    if (items.length) selected = items[0].id;
+  } catch (e){
+    console.warn('저장소를 못 열었어요', e);
+  }
+  refresh();
+
+  if (window.claude && claude.use){
+    downloads = await claude.use('downloads');
+    refresh();
+  }
+})();
+</script>
+<!-- APP:END -->
+</body>
+</html>
