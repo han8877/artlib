@@ -531,12 +531,15 @@ function stamp(g, img, x, y){
   stampCv.getContext('2d').putImageData(img, 0, 0);
   g.drawImage(stampCv, x, y);
 }
-function spriteURL(img){
+function spriteCanvas(img){
   const c = document.createElement('canvas');
   c.width = img.width; c.height = img.height;
   c.getContext('2d').putImageData(img, 0, 0);
-  return c.toDataURL('image/png');
+  return c;
 }
+const spriteURL = img => spriteCanvas(img).toDataURL('image/png');
+const toBlob = cv => new Promise((res, rej) =>
+  cv.toBlob(b => b ? res(b) : rej(new Error('그림을 만들지 못했어요')), 'image/png'));
 
 /* ── 저장소 ────────────────────────────────────────────────── */
 const DB='pixelshelf', ST='items'; let _db;
@@ -721,22 +724,24 @@ $('clear').onclick = async () => {
 let downloads = null;
 $('savePng').onclick = async () => {
   const it = items.find(i => i.id === selected);
-  if (!it || !it.sprite){ toast('저장할 아이템이 없어요'); return; }
-  if (!downloads){ toast('여기서는 저장이 안 돼요'); return; }
-  await offer(spriteURL(it.sprite), `픽셀아이템-${items.indexOf(it)+1}.png`);
+  if (!it || !it.sprite){ say('저장할 아이템이 없어요', true); return; }
+  await offer(spriteCanvas(it.sprite), `pixel-item-${items.indexOf(it)+1}.png`);
 };
-$('saveScene').onclick = async () => {
-  if (!downloads) return;
-  await offer(scene.toDataURL('image/png'), '픽셀선반.png');
-};
-async function offer(dataURL, filename){
+$('saveScene').onclick = () => offer(scene, 'pixel-shelf.png');
+
+async function offer(canvas, filename){
+  if (!downloads){
+    say('여기서는 내려받기가 안 돼요. 그림을 길게 눌러 저장해보세요.', true);
+    return;
+  }
   try {
-    const blob = await (await fetch(dataURL)).blob();
-    await downloads.save({ filename, data: blob });
-    toast('저장했어요');
+    await downloads.save({ filename, data: await toBlob(canvas) });
+    say('저장했어요');
   } catch (err){
-    if (err && err.code === 'declined') return;
-    toast('저장에 실패했어요');
+    const code = err && err.code;
+    if (code === 'declined') { say('저장을 취소했어요'); return; }
+    say('저장 실패 — ' + (code || (err && err.message) || '알 수 없는 오류'), true);
+    console.warn('저장 실패', err);
   }
 }
 
