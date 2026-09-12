@@ -4,207 +4,265 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <!-- APP:START -->
-<title>픽셀 선반</title>
+<title>MyPixar</title>
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Galmuri11:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Galmuri11:wght@400;700&display=swap">
 
 <style>
+/* ──────────────────────────────────────────────────────────────
+   MyPixar — 내 물건을 게임 에셋으로 뽑는 작업대
+
+   어두운 한 가지 세계로 간다. 에셋 툴은 원래 어둡고, 그래야 픽셀이 산다.
+   그래서 색을 테마별로 나누지 않고 전부 명시적으로 칠한다.
+   ────────────────────────────────────────────────────────────── */
 :root{
-  --paper:#F4EEE3;
-  --surface:#FFFBF3;
-  --surface-2:#EAE1D1;
-  --ink:#2B211A;
-  --ink-2:#6A5B4C;
-  --ink-3:#9C8C79;
-  --line:#DED2BE;
-  --line-2:#C7B79E;
-  --wood:#7C5738;
-  --wood-ink:#FBF4E6;
-  --wood-soft:#EDE0CA;
-  --danger:#A24C39;
-  --shadow:0 1px 2px rgba(43,33,26,.07), 0 10px 28px rgba(43,33,26,.08);
-}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --paper:#191410;
-    --surface:#221B15;
-    --surface-2:#2C241C;
-    --ink:#F0E6D8;
-    --ink-2:#B3A491;
-    --ink-3:#7E7162;
-    --line:#352B22;
-    --line-2:#473A2E;
-    --wood:#C9A070;
-    --wood-ink:#241A15;
-    --wood-soft:#33281E;
-    --danger:#DC9478;
-    --shadow:0 1px 2px rgba(0,0,0,.45), 0 10px 28px rgba(0,0,0,.4);
-  }
-}
-:root[data-theme="dark"]{
-  --paper:#191410;
-  --surface:#221B15;
-  --surface-2:#2C241C;
-  --ink:#F0E6D8;
-  --ink-2:#B3A491;
-  --ink-3:#7E7162;
-  --line:#352B22;
-  --line-2:#473A2E;
-  --wood:#C9A070;
-  --wood-ink:#241A15;
-  --wood-soft:#33281E;
-  --danger:#DC9478;
-  --shadow:0 1px 2px rgba(0,0,0,.45), 0 10px 28px rgba(0,0,0,.4);
+  --void:#141018;        /* 바탕 — 검정이 아니라 보랏빛 잉크 */
+  --panel:#1D1823;
+  --panel-2:#262030;
+  --sunken:#100C14;
+  --line:#322A3C;
+  --line-2:#463C52;
+
+  --amber:#EFB552;       /* 주 강조 — 선반 나무색과 이어진다 */
+  --amber-dim:#8A6528;
+  --cyan:#6FD3D8;        /* 숫자 · 기술 정보 */
+  --alert:#F0756A;
+
+  --text:#EDE7F2;
+  --dim:#9C91A8;
+  --faint:#6B6178;
 }
 
 *{box-sizing:border-box}
-/* hidden 속성이 display:flex를 이기도록. 아티팩트는 이 규칙이 기본으로 있지만
-   파일을 그냥 열었을 때도 같게 동작해야 한다. */
 [hidden]{display:none !important}
+
 body{
-  margin:0; background:var(--paper); color:var(--ink);
+  margin:0;
+  background:var(--void);
+  color:var(--text);
   font-family:"IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
-  font-size:15px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  font-size:14px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;
 }
 button{font:inherit; color:inherit; cursor:pointer}
-:focus-visible{outline:2px solid var(--wood); outline-offset:2px; border-radius:4px}
+:focus-visible{outline:1px solid var(--amber); outline-offset:2px}
 
-.wrap{max-width:620px; margin:0 auto; padding:22px 18px 60px; display:flex; flex-direction:column; gap:20px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace; font-variant-numeric:tabular-nums}
+.pix{font-family:"Galmuri11","IBM Plex Sans KR",monospace}
 
-header h1{
+.wrap{max-width:640px; margin:0 auto; padding:20px 16px 72px; display:flex; flex-direction:column; gap:18px}
+
+/* ── 상단 워드마크 ── */
+.top{display:flex; align-items:flex-end; justify-content:space-between; gap:14px; flex-wrap:wrap}
+.mark{
   font-family:"Galmuri11","IBM Plex Sans KR",monospace;
-  font-size:22px; margin:0 0 6px; letter-spacing:.01em;
+  font-size:26px; font-weight:700; margin:0; letter-spacing:.02em;
+  color:var(--text);
 }
-header p{margin:0; font-size:13.5px; color:var(--ink-2); max-width:46ch}
+.mark em{font-style:normal; color:var(--amber)}
+.tagline{margin:5px 0 0; font-size:12.5px; color:var(--dim); max-width:44ch; line-height:1.65}
+.build{
+  font-family:"IBM Plex Mono",monospace; font-size:10.5px; letter-spacing:.08em;
+  color:var(--faint); text-transform:uppercase; white-space:nowrap; padding-bottom:3px;
+}
 
-/* ── 장면 ── */
+/* ── 뷰포트 ── */
 .stage{
-  border:1px solid var(--line-2); border-radius:12px; overflow:hidden;
-  background:var(--surface); box-shadow:var(--shadow); position:relative;
+  background:var(--sunken);
+  border:1px solid var(--line-2);
+  position:relative;
 }
-#scene{display:block; width:100%; height:auto; image-rendering:pixelated}
+.stage::before{                          /* 모서리 표식 — 작업 영역이라는 신호 */
+  content:''; position:absolute; inset:5px; pointer-events:none; z-index:1;
+  border:1px solid transparent;
+  background:
+    linear-gradient(var(--line-2),var(--line-2)) 0 0/7px 1px no-repeat,
+    linear-gradient(var(--line-2),var(--line-2)) 0 0/1px 7px no-repeat,
+    linear-gradient(var(--line-2),var(--line-2)) 100% 0/7px 1px no-repeat,
+    linear-gradient(var(--line-2),var(--line-2)) 100% 0/1px 7px no-repeat,
+    linear-gradient(var(--line-2),var(--line-2)) 0 100%/7px 1px no-repeat,
+    linear-gradient(var(--line-2),var(--line-2)) 0 100%/1px 7px no-repeat,
+    linear-gradient(var(--line-2),var(--line-2)) 100% 100%/7px 1px no-repeat,
+    linear-gradient(var(--line-2),var(--line-2)) 100% 100%/1px 7px no-repeat;
+}
+.stage.over{border-color:var(--amber); box-shadow:inset 0 0 0 2px var(--amber-dim)}
+#scene{display:block; width:100%; height:auto; image-rendering:pixelated; padding:14px}
 .stagebar{
-  display:flex; align-items:center; gap:10px; justify-content:space-between;
-  padding:9px 12px; border-top:1px solid var(--line);
-  font-size:12px; color:var(--ink-3); background:var(--surface);
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:8px 11px; border-top:1px solid var(--line);
+  background:var(--panel);
+  font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.04em;
+  color:var(--faint);
 }
-.stagebar b{color:var(--ink-2); font-weight:500}
+.stagebar b{color:var(--cyan); font-weight:500}
 
 /* ── 버튼 ── */
 .btn{
-  padding:12px 18px; border-radius:10px; border:1px solid var(--line-2);
-  background:var(--surface); font-size:14.5px; font-weight:500;
+  padding:11px 16px; border:1px solid var(--line-2); border-radius:2px;
+  background:var(--panel); color:var(--text);
+  font-size:13.5px; font-weight:500; letter-spacing:.01em;
+  transition:border-color .12s, background .12s;
 }
-.btn.primary{background:var(--wood); color:var(--wood-ink); border-color:var(--wood); font-weight:600}
-.btn.small{padding:7px 12px; font-size:12.5px; border-radius:8px}
-.btn:disabled{opacity:.45; cursor:not-allowed}
-.btnrow{display:flex; gap:9px; flex-wrap:wrap}
+.btn:hover{border-color:var(--faint); background:var(--panel-2)}
+.btn.primary{
+  background:var(--amber); color:#1A1206; border-color:var(--amber); font-weight:600;
+}
+.btn.primary:hover{background:#FFC96A; border-color:#FFC96A}
+.btn.small{padding:7px 11px; font-size:12px}
+.btn.busy{opacity:.5; pointer-events:none}
+.btn:disabled{opacity:.4; cursor:not-allowed}
+.btnrow{display:flex; gap:7px; flex-wrap:wrap}
 label.btn{display:inline-block; text-align:center}
-.btn.busy{opacity:.6; pointer-events:none}
-/* 파일 입력은 display:none으로 감추면 안 된다 — 브라우저에 따라 선택창이 안 열린다.
-   화면에서만 보이지 않게 하고, <label for>로 눌러서 연다. */
 .sr{position:absolute; width:1px; height:1px; opacity:0; overflow:hidden; clip:rect(0 0 0 0)}
-.stage.over{outline:3px dashed var(--wood); outline-offset:-5px}
-#status{margin:0; font-size:12.5px; color:var(--ink-2); min-height:1.3em}
-#status.bad{color:var(--danger)}
 
-/* ── 아이템 띠 ── */
-.strip{display:flex; gap:9px; overflow-x:auto; padding:3px 1px 8px}
+#status{
+  margin:0; min-height:1.4em;
+  font-family:"IBM Plex Mono",monospace; font-size:11.5px; letter-spacing:.02em;
+  color:var(--dim);
+}
+#status::before{content:'› '; color:var(--faint)}
+#status.bad{color:var(--alert)}
+
+/* ── 에셋 띠 ── */
+.strip{display:flex; gap:7px; overflow-x:auto; padding:2px 1px 6px}
 .tile{
-  flex:none; width:62px; height:62px; border-radius:10px; padding:5px;
-  border:1px solid var(--line-2); background:var(--surface-2);
+  flex:none; width:58px; height:58px; padding:5px;
+  border:1px solid var(--line-2); border-radius:2px;
+  background:
+    repeating-conic-gradient(var(--panel-2) 0% 25%, var(--sunken) 0% 50%) 0 0/10px 10px;
   display:grid; place-items:center;
 }
-.tile.sel{border-color:var(--wood); box-shadow:0 0 0 3px var(--wood-soft)}
+.tile:hover{border-color:var(--faint)}
+.tile.sel{border-color:var(--amber); box-shadow:0 0 0 1px var(--amber), 0 0 14px -4px var(--amber)}
 .tile img{max-width:100%; max-height:100%; image-rendering:pixelated}
 
-/* ── 조절판 ── */
+/* ── 패널 ── */
 .panel{
-  border:1px solid var(--line); border-radius:12px; background:var(--surface);
-  padding:15px 16px; display:flex; flex-direction:column; gap:14px;
+  border:1px solid var(--line); background:var(--panel);
+  padding:15px 15px 17px; display:flex; flex-direction:column; gap:15px;
 }
-.panel h2{font-size:14px; margin:0; font-weight:600}
-.ctl{display:flex; flex-direction:column; gap:6px}
-.ctl .lab{display:flex; justify-content:space-between; font-size:12.5px; color:var(--ink-2)}
-.ctl .lab b{font-weight:500; color:var(--ink-3); font-variant-numeric:tabular-nums}
-input[type=range]{width:100%; accent-color:var(--wood)}
-.seg{display:flex; gap:6px}
-.seg button{
-  flex:1; padding:8px; border-radius:8px; border:1px solid var(--line-2);
-  background:var(--paper); font-size:13px; line-height:1.35;
+.eyebrow{
+  font-family:"Galmuri11","IBM Plex Sans KR",monospace;
+  font-size:12px; margin:0; color:var(--amber);
+  letter-spacing:.06em; display:flex; align-items:center; gap:9px;
 }
-.seg small{opacity:.75; font-size:11px}
-.seg button.on{background:var(--wood); color:var(--wood-ink); border-color:var(--wood); font-weight:600}
+.eyebrow::after{content:''; flex:1; height:1px; background:var(--line)}
+.eyebrow span{
+  font-family:"IBM Plex Mono",monospace; font-size:10.5px;
+  color:var(--faint); letter-spacing:.06em;
+}
 
-/* ── 팔레트 ── */
-.pal{display:flex; flex-wrap:wrap; gap:3px}
-.pal i{width:17px; height:17px; border-radius:3px; display:block}
+.ctl{display:flex; flex-direction:column; gap:7px}
+.ctl .lab{
+  display:flex; justify-content:space-between; align-items:baseline;
+  font-size:12px; color:var(--dim); letter-spacing:.02em;
+}
+.ctl .lab b{
+  font-family:"IBM Plex Mono",monospace; font-weight:500;
+  font-size:12px; color:var(--cyan); font-variant-numeric:tabular-nums;
+}
+input[type=range]{
+  width:100%; accent-color:var(--amber); height:18px; margin:0; background:transparent;
+}
 .tolrow{display:flex; gap:8px; align-items:center}
 .tolrow input{flex:1; min-width:0}
 
-.note{
-  font-size:12.5px; color:var(--ink-2); line-height:1.6;
-  background:var(--surface); border:1px solid var(--line);
-  border-left:3px solid var(--wood);
-  border-radius:0 10px 10px 0; padding:12px 14px; margin:0;
+.seg{display:flex; gap:5px}
+.seg button{
+  flex:1; padding:9px 5px; border:1px solid var(--line-2); border-radius:2px;
+  background:var(--sunken); color:var(--dim);
+  font-size:12.5px; line-height:1.4; letter-spacing:.01em;
 }
-.note b{color:var(--ink); font-weight:600}
+.seg button:hover{border-color:var(--faint); color:var(--text)}
+.seg button.on{
+  background:var(--amber-dim); border-color:var(--amber);
+  color:#FFE9BC; font-weight:600;
+}
+.seg small{display:block; font-size:10px; opacity:.7; margin-top:2px}
+.seg .num{font-family:"IBM Plex Mono",monospace}
+
+/* ── 팔레트 ── */
+.pal{display:flex; flex-wrap:wrap; gap:2px}
+.pal i{width:16px; height:16px; display:block; border:1px solid rgba(0,0,0,.35)}
+
+.note{
+  margin:0; padding:12px 14px;
+  font-size:12px; line-height:1.7; color:var(--dim);
+  background:var(--sunken); border:1px solid var(--line); border-left:2px solid var(--cyan);
+}
+.note b{color:var(--text); font-weight:600}
+.fine{margin:0; font-size:12px; line-height:1.7; color:var(--dim)}
+.fine b{color:var(--text); font-weight:600}
 
 /* ── 손질 화면 ── */
 .editor{
-  position:fixed; inset:0; z-index:70; background:var(--paper);
-  display:flex; flex-direction:column; gap:12px;
-  padding:14px 14px calc(14px + env(safe-area-inset-bottom));
+  position:fixed; inset:0; z-index:70; background:var(--void);
+  display:flex; flex-direction:column; gap:11px;
+  padding:16px 14px calc(16px + env(safe-area-inset-bottom));
   overflow-y:auto;
 }
-.editor h2{font-size:15px; margin:0}
-.edwrap{position:relative; width:100%; max-width:520px; margin:0 auto}
-#edCanvas{
-  display:block; width:100%; height:auto; touch-action:none;
-  border:1px solid var(--line-2); border-radius:10px;
-  background:var(--surface-2); cursor:crosshair;
+.edhead{
+  display:flex; align-items:baseline; justify-content:space-between; gap:12px;
+  max-width:540px; margin:0 auto; width:100%;
 }
-.tools{display:flex; gap:7px; max-width:520px; margin:0 auto; width:100%}
+.edhead h2{
+  font-family:"Galmuri11","IBM Plex Sans KR",monospace;
+  font-size:14px; margin:0; color:var(--amber); letter-spacing:.05em;
+}
+.edwrap{
+  width:100%; max-width:540px; margin:0 auto;
+  border:1px solid var(--line-2); background:var(--sunken); padding:6px;
+}
+#edCanvas{display:block; width:100%; height:auto; touch-action:none; cursor:crosshair}
+.tools{display:flex; gap:5px; max-width:540px; margin:0 auto; width:100%}
 .tools button{
-  flex:1; padding:10px 6px; border-radius:9px; border:1px solid var(--line-2);
-  background:var(--surface); font-size:13px; line-height:1.35;
+  flex:1; padding:10px 4px; border:1px solid var(--line-2); border-radius:2px;
+  background:var(--panel); color:var(--dim); font-size:12.5px; line-height:1.4;
 }
-.tools button.on{background:var(--wood); color:var(--wood-ink); border-color:var(--wood); font-weight:600}
-.edrow{display:flex; gap:8px; align-items:center; max-width:520px; margin:0 auto; width:100%}
+.tools button:hover{border-color:var(--faint); color:var(--text)}
+.tools button.on{
+  background:var(--amber-dim); border-color:var(--amber); color:#FFE9BC; font-weight:600;
+}
+.tools small{display:block; font-size:10px; opacity:.72; margin-top:2px}
+.edrow{display:flex; gap:7px; align-items:center; max-width:540px; margin:0 auto; width:100%}
 .edrow input[type=range]{flex:1; min-width:0}
+.edrow .cap{
+  font-family:"IBM Plex Mono",monospace; font-size:11px; color:var(--faint);
+  letter-spacing:.04em; white-space:nowrap;
+}
 .edhint{
-  max-width:520px; margin:0 auto; width:100%;
-  font-size:12.5px; color:var(--ink-2); line-height:1.6;
+  max-width:540px; margin:0 auto; width:100%;
+  font-size:12px; color:var(--dim); line-height:1.65; min-height:2.4em;
 }
 
 .toast{
-  position:fixed; left:50%; transform:translateX(-50%); bottom:26px; z-index:60;
-  background:var(--ink); color:var(--paper); padding:10px 17px;
-  border-radius:100px; font-size:13.5px; box-shadow:var(--shadow); pointer-events:none;
+  position:fixed; left:50%; transform:translateX(-50%); bottom:24px; z-index:80;
+  background:var(--panel-2); color:var(--text); border:1px solid var(--line-2);
+  padding:9px 16px; font-size:12.5px; pointer-events:none;
 }
 </style>
-</head>
-
-<body>
 
 <div class="wrap">
-  <header>
-    <h1>픽셀 선반</h1>
-    <p>사진을 찍어 넣으면 하나의 팔레트로 통일된 픽셀 아이템이 됩니다. 확인할 건 하나 — <b>여러 개를 한 선반에 올렸을 때 한 세트처럼 보이는가.</b></p>
+  <header class="top">
+    <div>
+      <h1 class="mark">My<em>Pixar</em></h1>
+      <p class="tagline">소중한 물건을 찍으면 게임 에셋이 됩니다. 하나의 팔레트로 통일돼서, 여러 개를 한 선반에 올려도 한 세계의 물건처럼 보여요.</p>
+    </div>
+    <div class="build">asset forge</div>
   </header>
 
   <div class="stage">
     <canvas id="scene" width="184" height="168"></canvas>
     <div class="stagebar">
-      <span id="stageInfo">예시 3개 — 직접 그린 도트입니다</span>
-      <button class="btn small" id="saveScene" hidden>장면 저장</button>
+      <span id="stageInfo">SAMPLE ×3 — 손으로 찍은 도트</span>
+      <button class="btn small" id="saveScene" hidden>장면 내보내기</button>
     </div>
   </div>
 
   <div class="btnrow">
-    <label class="btn primary" id="add" for="file">＋ 사진 고르기</label>
+    <label class="btn primary" id="add" for="file">＋ 사진 가져오기</label>
     <label class="btn" id="shoot" for="cam">📷 찍어서 넣기</label>
     <button class="btn" id="clear" hidden>전부 비우기</button>
   </div>
@@ -216,14 +274,14 @@ input[type=range]{width:100%; accent-color:var(--wood)}
   <div class="strip" id="strip" hidden></div>
 
   <section class="panel" id="panel" hidden>
-    <h2 id="panelTitle">아이템 조절</h2>
+    <h2 class="eyebrow" id="panelTitle">에셋 조절</h2>
 
     <div class="ctl">
       <span class="lab">디테일</span>
       <div class="seg" id="segSize">
-        <button data-v="24">거칠게 24</button>
-        <button data-v="32">보통 32</button>
-        <button data-v="40">곱게 40</button>
+        <button data-v="24">거칠게<small class="num">24 px</small></button>
+        <button data-v="32">보통<small class="num">32 px</small></button>
+        <button data-v="40">곱게<small class="num">40 px</small></button>
       </div>
     </div>
 
@@ -249,28 +307,28 @@ input[type=range]{width:100%; accent-color:var(--wood)}
     </div>
 
     <div class="btnrow">
-      <button class="btn small" id="trim">✂️ 손으로 다듬기</button>
-      <button class="btn small" id="savePng">PNG로 저장</button>
-      <button class="btn small" id="del" style="color:var(--danger)">이 아이템 지우기</button>
+      <button class="btn small" id="trim">✂ 손으로 다듬기</button>
+      <button class="btn small" id="savePng">PNG 내보내기</button>
+      <button class="btn small" id="del" style="color:var(--alert)">삭제</button>
     </div>
   </section>
 
   <p class="note">
     <b>사진마다 알맞은 값을 알아서 잡습니다.</b> 물건 테두리를 따라 멈추고, 그림자와
-    서서히 변하는 배경도 같이 걷어내요. 그래도 어긋나면 “배경 지우기”를 직접 움직이거나
-    <b>자동</b>을 다시 눌러보세요. 배경이 단순할수록 잘 되는 건 여전합니다 —
-    벽·책상·바닥처럼 한 가지 색 위에 놓고 찍는 게 제일 좋아요.
+    서서히 변하는 배경도 같이 걷어내요. 그래도 어긋나면 <b>손으로 다듬기</b>에서
+    크롭하고 지우개로 정리하면 됩니다. 배경이 단순할수록 잘 되는 건 여전해요 —
+    벽·책상·바닥처럼 한 가지 색 위에 놓고 찍는 게 제일 좋습니다.
   </p>
 
   <section class="panel">
-    <h2 id="palTitle">이 선반이 쓰는 색</h2>
+    <h2 class="eyebrow">팔레트 <span id="palTitle"></span></h2>
     <div class="seg" id="segPal">
-      <button data-v="37">37색<br><small>한 세트로 잘 묶임</small></button>
-      <button data-v="50">50색<br><small>사진에 더 가까움</small></button>
+      <button data-v="37"><span class="num">37</span>색<small>한 세계로 잘 묶임</small></button>
+      <button data-v="50"><span class="num">50</span>색<small>사진에 더 가까움</small></button>
     </div>
     <div class="pal" id="pal"></div>
-    <p style="margin:0; font-size:12.5px; color:var(--ink-2); line-height:1.6">
-      모든 아이템이 이 색들로만 그려집니다. 사진에서 왔어도 한 세트처럼 보이는 건
+    <p class="fine">
+      모든 에셋이 이 색들로만 그려집니다. 사진에서 왔어도 한 세트처럼 보이는 건
       결국 이 제약 덕분이에요. <b>색을 늘리면 사진에 가까워지는 대신 그 묶는 힘이 약해집니다.</b>
       선반과 예시 도트는 어느 쪽이든 37색 그대로라, 둘을 나란히 놓고 비교해보세요.
     </p>
@@ -278,19 +336,22 @@ input[type=range]{width:100%; accent-color:var(--wood)}
 </div>
 
 <div class="editor" id="editor" hidden>
-  <h2>손으로 다듬기</h2>
+  <div class="edhead">
+    <h2>손으로 다듬기</h2>
+    <span class="cap mono" id="edSize"></span>
+  </div>
   <p class="edhint" id="edHint"></p>
 
   <div class="edwrap"><canvas id="edCanvas"></canvas></div>
 
   <div class="tools">
-    <button data-tool="erase" class="on">🩹 지우개<br><small>배경 잔여물 지우기</small></button>
-    <button data-tool="keep">↩︎ 되살리기<br><small>잘못 지워진 곳</small></button>
-    <button data-tool="crop">✂️ 크롭<br><small>끌어서 범위 지정</small></button>
+    <button data-tool="erase" class="on">지우개<small>배경 잔여물</small></button>
+    <button data-tool="keep">되살리기<small>잘못 지워진 곳</small></button>
+    <button data-tool="crop">크롭<small>끌어서 범위 지정</small></button>
   </div>
 
   <div class="edrow" id="brushRow">
-    <span style="font-size:12.5px; color:var(--ink-2); white-space:nowrap">붓 굵기</span>
+    <span class="cap">붓 굵기</span>
     <input type="range" id="brush" min="4" max="60" step="1" value="18">
   </div>
 
@@ -358,7 +419,7 @@ function setPalette(name){
   palName = PALETTES[name] ? name : '37';
   PALETTE = PALETTES[palName];
   RGB = PALETTE.map(hexRGB);
-  try { localStorage.setItem('palette', palName); } catch (_) {}
+  try { localStorage.setItem('mypixar.palette', palName); } catch (_) {}
 }
 
 /* 팔레트에서 가장 가까운 색 찾기 (redmean — 사람 눈에 가깝게 맞춘 거리) */
@@ -837,6 +898,7 @@ const toBlob = cv => new Promise((res, rej) =>
   cv.toBlob(b => b ? res(b) : rej(new Error('그림을 만들지 못했어요')), 'image/png'));
 
 /* ── 저장소 ────────────────────────────────────────────────── */
+/* 이름이 옛날 것이지만 그대로 둔다 — 바꾸면 이미 저장한 에셋이 전부 날아간다 */
 const DB='pixelshelf', ST='items'; let _db;
 const openDB = () => _db ? Promise.resolve(_db) : new Promise((res,rej)=>{
   const q = indexedDB.open(DB,1);
@@ -864,13 +926,13 @@ const $ = id => document.getElementById(id);
 function refresh(){
   drawScene();
 
-  $('palTitle').textContent = `이 선반이 쓰는 색 — ${PALETTE.length}개`;
+  $('palTitle').textContent = `${PALETTE.length} COLORS`;
   $('pal').innerHTML = PALETTE.map(c => `<i style="background:${c}"></i>`).join('');
   for (const b of $('segPal').children) b.classList.toggle('on', b.dataset.v === palName);
 
   $('stageInfo').textContent = items.length
-    ? `내 물건 ${items.length}개`
-    : '예시 3개 — 직접 그린 도트입니다';
+    ? `ASSETS ×${items.length}`
+    : 'SAMPLE ×3 — 손으로 찍은 도트';
   $('clear').hidden = !items.length;
   $('saveScene').hidden = !items.length || !downloads;
 
@@ -894,7 +956,9 @@ function refresh(){
   $('panel').hidden = !it;
   if (!it) return;
 
-  $('panelTitle').textContent = `아이템 ${items.indexOf(it)+1} 조절`;
+  const sp = it.sprite;
+  $('panelTitle').innerHTML =
+    `에셋 ${items.indexOf(it)+1} <span>${sp ? sp.width + '×' + sp.height + ' PX' : ''}</span>`;
   for (const b of $('segSize').children) b.classList.toggle('on', +b.dataset.v === it.opts.size);
   for (const b of $('segLine').children) b.classList.toggle('on', +b.dataset.v === it.opts.outline);
   $('tol').value = it.opts.tol;      $('vTol').textContent = it.opts.tol;
@@ -1044,9 +1108,9 @@ const edCv = $('edCanvas');
 const edCtx = edCv.getContext('2d', { willReadFrequently:true });
 
 const HINTS = {
-  erase: '남은 배경 위를 문지르세요. 지워진 곳은 흐리게 보입니다.',
-  keep:  '잘못 지워진 물건 위를 문지르면 되살아납니다.',
-  crop:  '물건 주위를 끌어서 네모를 그리세요. 바깥은 통째로 빠집니다.'
+  erase: '남은 배경 위를 문지르세요. 체크무늬로 바뀐 곳이 빠질 부분입니다.',
+  keep:  '잘못 지워진 물건 위를 문지르면 되살아납니다. 물건 색이 배경과 같아서 파인 경우의 해법이에요.',
+  crop:  '물건 주위를 끌어서 네모를 그리세요. 바깥은 통째로 빠지고, 잘라낸 안쪽만 다시 판정합니다.'
 };
 
 async function openEditor(it){
@@ -1058,6 +1122,7 @@ async function openEditor(it){
   ed = { it, work, crop: it.crop || null, strokes: (it.strokes || []).slice(),
          tool:'erase', drawing:false, cur:null, rect:null };
   edCv.width = work.width; edCv.height = work.height;
+  $('edSize').textContent = work.width + '×' + work.height;
   $('editor').hidden = false;
   setTool('erase');
   recomputeBase();
@@ -1092,9 +1157,9 @@ function paint(){
       dst[i]=src[i]; dst[i+1]=src[i+1]; dst[i+2]=src[i+2]; dst[i+3]=255;
     } else {
       const x = p % w, y = (p - x) / w;                       // 빠질 곳은 체크무늬로
-      const base = (((x>>3) + (y>>3)) & 1) ? 214 : 180;
+      const base = (((x>>3) + (y>>3)) & 1) ? 54 : 34;
       const L = src[i]*0.3 + src[i+1]*0.59 + src[i+2]*0.11;
-      const v = Math.round(base*0.78 + L*0.22);
+      const v = Math.round(base*0.82 + L*0.18);
       dst[i]=v; dst[i+1]=v; dst[i+2]=v; dst[i+3]=255;
     }
   }
@@ -1103,7 +1168,7 @@ function paint(){
   const r = ed.rect || ed.crop;
   if (r){
     edCtx.save();
-    edCtx.strokeStyle = '#EBBE68'; edCtx.lineWidth = Math.max(2, w/180);
+    edCtx.strokeStyle = '#EFB552'; edCtx.lineWidth = Math.max(2, w/180);
     edCtx.setLineDash([w/40, w/40]);
     edCtx.strokeRect(r.x*w, r.y*h, r.w*w, r.h*h);
     edCtx.restore();
@@ -1203,9 +1268,9 @@ let downloads = null;
 $('savePng').onclick = async () => {
   const it = items.find(i => i.id === selected);
   if (!it || !it.sprite){ say('저장할 아이템이 없어요', true); return; }
-  await offer(spriteCanvas(it.sprite), `pixel-item-${items.indexOf(it)+1}.png`);
+  await offer(spriteCanvas(it.sprite), `mypixar-asset-${items.indexOf(it)+1}.png`);
 };
-$('saveScene').onclick = () => offer(scene, 'pixel-shelf.png');
+$('saveScene').onclick = () => offer(scene, 'mypixar-shelf.png');
 
 async function offer(canvas, filename){
   if (!downloads){
@@ -1235,7 +1300,10 @@ function toast(msg){
 
 /* ── 시작 ──────────────────────────────────────────────────── */
 (async function start(){
-  try { setPalette(localStorage.getItem('palette') || '37'); } catch (_) {}
+  try {
+    setPalette(localStorage.getItem('mypixar.palette')
+            || localStorage.getItem('palette') || '37');   // 예전 키도 읽어준다
+  } catch (_) {}
 
   try {
     const rows = (await dbAll()).sort((a,b) => a.order - b.order);
