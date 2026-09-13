@@ -917,12 +917,25 @@ function shelfBoard(at, out, t0, t1, h, D, brackets){
   }
 }
 
+/* 천장 봉 — 여기에 물건을 매단다 */
+function ceilingRail(at, out, t0, t1, h, D){
+  for (const t of [t0+0.02, (t0+t1)/2, t1-0.02]){        // 천장에서 내려온 지지대
+    const q = at(t, h);
+    poly([q, [q[0]+1.5,q[1]+.7], [out(q,D)[0]+1.5, out(q,D)[1]-6], [out(q,D)[0], out(q,D)[1]-7]], 2);
+  }
+  const a = out(at(t0,h), D), b = out(at(t1,h), D);      // 가느다란 봉
+  poly([a, b, [b[0],b[1]+2], [a[0],a[1]+2]], 4);
+  poly([a, b, [b[0],b[1]+1], [a[0],a[1]+1]], 7);
+}
+
 /* ── 에셋 자리 ── */
-// 선반 간격 0.85 m, 맨 위 칸 위로 천장까지 여유를 남긴다
-const RC = { t0:0.14, t1:0.94, boards:[r(0.05), r(0.58), r(1.10)], top:r(1.62) };
-const LS = { t0:0.10, t1:0.52, h:r(1.02) };   // 벽걸이 선반 1.65 m — 창문 앞은 비운다
-const CT = { u0:0.14, u1:0.62, v0:0.16, v1:0.30, h:SC.counterH };             // 매대
-const CASE= { u0:0.19, u1:0.46 };                                             // 진열장
+// 선반 간격 0.68 m. 진열장 위로 천장 봉을 걸 여유를 남긴다.
+const RC = { t0:0.14, t1:0.94, boards:[r(0.05), r(0.47), r(0.89)], top:r(1.33) };  // 오른쪽 큰 진열장
+const RAIL= { t0:0.20, t1:0.90, h:r(1.70) };                                       // 천장 봉
+const LC = { t0:0.05, t1:0.33, boards:[r(0.05), r(0.47)], top:r(0.91) };           // 왼쪽 낮은 진열장
+const LS = { t0:0.06, t1:0.34, h:r(1.26) };                                        // 그 위 벽걸이 선반
+const CT = { u0:0.32, u1:0.78, v0:0.16, v1:0.30, h:SC.counterH };                   // 매대
+const CASE= { u0:0.36, u1:0.58 };                                                  // 진열대
 
 const counterTop = u => { const p = flo(u,(CT.v0+CT.v1)/2); return [p[0], p[1]-CT.h]; };
 const caseTop    = u => { const p = flo(u,CT.v1-0.02);      return [p[0], p[1]-CT.h-SC.caseH+4]; };
@@ -932,14 +945,27 @@ function buildSlots(){
   const s = [];
   const add = (p,max) => s.push({ x:p[0], y:p[1], max });
 
-  for (const h of [RC.boards[2], RC.boards[1], RC.boards[0]])     // 위 칸부터
-    for (let i=0;i<4;i++) add(outR(wallR(RC.t0+0.08 + i*0.215, h), DEPTH_SHELF*0.55), SC.asset);
-  for (let i=0;i<3;i++) add(outL(wallL(LS.t0+0.06 + i*0.13, LS.h), DEPTH_WALL*0.55), r(0.42));
-  for (let i=0;i<2;i++) add(counterTop(0.40 + i*0.16), r(0.42));
-  for (let i=0;i<2;i++) add(caseTop(CASE.u0+0.07 + i*0.13), r(0.26));
+  const SH = r(0.32);                                   // 선반 한 칸 높이. 위로 숨 쉴 틈을 남긴다
+  // 오른쪽 큰 진열장 — 위 칸부터 12
+  for (const h of [RC.boards[2], RC.boards[1], RC.boards[0]])
+    for (let i=0;i<4;i++) add(outR(wallR(RC.t0+0.08 + i*0.215, h), DEPTH_SHELF*0.55), SH);
+  // 천장 봉에 매달리는 것 4
+  for (let i=0;i<4;i++){
+    const p = outR(wallR(RAIL.t0+0.09 + i*0.17, RAIL.h), DEPTH_WALL*0.6);
+    s.push({ x:p[0], y:p[1]+4, max:r(0.36), hang:true });
+  }
+  // 왼쪽 낮은 진열장 6
+  for (const h of [LC.boards[1], LC.boards[0]])
+    for (let i=0;i<3;i++) add(outL(wallL(LC.t0+0.05 + i*0.09, h), DEPTH_SHELF*0.55), SH);
+  // 그 위 벽걸이 선반 3
+  for (let i=0;i<3;i++) add(outL(wallL(LS.t0+0.05 + i*0.09, LS.h), DEPTH_WALL*0.55), r(0.36));
+  // 매대 위 2 · 진열대 안 2
+  for (let i=0;i<2;i++) add(counterTop(0.64 + i*0.09), r(0.42));
+  for (let i=0;i<2;i++) add(caseTop(CASE.u0+0.05 + i*0.11), r(0.26));
+  // 탁자 위 2 · 바구니 2
   const onTable = (u,v) => { const q = flo(u,v); return [q[0], q[1]-SC.tableH-2]; };
-  add(onTable(0.32,0.58), r(0.26)); add(onTable(0.74,0.82), r(0.26));  // 탁자 상판 위
-  add(flo(0.16,0.82), r(0.34)); add(flo(0.30,0.95), r(0.34));     // 바구니
+  add(onTable(0.32,0.58), r(0.26)); add(onTable(0.74,0.82), r(0.26));
+  add(flo(0.16,0.82), r(0.34)); add(flo(0.30,0.95), r(0.34));
   SLOTS = s;
 }
 
@@ -962,22 +988,22 @@ function drawWall(at, flip){
 }
 
 function drawWallDecor(){
-  // 창문 — 사람 눈높이에 맞춘다
+  // 창문
   const wb = r(1.05), wt = r(1.78);
-  poly([wallL(0.60,wb), wallL(0.92,wb), wallL(0.92,wt), wallL(0.60,wt)], 3);
-  poly([wallL(0.625,wb+4), wallL(0.895,wb+4), wallL(0.895,wt-4), wallL(0.625,wt-4)], 27);
-  poly([wallL(0.625,wb+4), wallL(0.895,wb+4), wallL(0.895,r(1.42)), wallL(0.625,r(1.42))], 28);
-  poly([wallL(0.755,wb+4), wallL(0.772,wb+4), wallL(0.772,wt-4), wallL(0.755,wt-4)], 3);
+  poly([wallL(0.66,wb), wallL(0.96,wb), wallL(0.96,wt), wallL(0.66,wt)], 3);
+  poly([wallL(0.685,wb+4), wallL(0.935,wb+4), wallL(0.935,wt-4), wallL(0.685,wt-4)], 27);
+  poly([wallL(0.685,wb+4), wallL(0.935,wb+4), wallL(0.935,r(1.42)), wallL(0.685,r(1.42))], 28);
+  poly([wallL(0.805,wb+4), wallL(0.822,wb+4), wallL(0.822,wt-4), wallL(0.805,wt-4)], 3);
   // 칠판
-  const cb0 = r(1.30), cb1 = r(1.76);
-  poly([wallL(0.16,cb0), wallL(0.46,cb0), wallL(0.46,cb1), wallL(0.16,cb1)], 3);
-  poly([wallL(0.175,cb0+3), wallL(0.445,cb0+3), wallL(0.445,cb1-3), wallL(0.175,cb1-3)], 19);
+  const cb0 = r(1.28), cb1 = r(1.74);
+  poly([wallL(0.38,cb0), wallL(0.62,cb0), wallL(0.62,cb1), wallL(0.38,cb1)], 3);
+  poly([wallL(0.393,cb0+3), wallL(0.607,cb0+3), wallL(0.607,cb1-3), wallL(0.393,cb1-3)], 19);
   for (let k=0;k<3;k++){
     const y = cb1-9-k*6;
-    poly([wallL(0.20,y), wallL(0.32+k*0.03,y), wallL(0.32+k*0.03,y-2), wallL(0.20,y-2)], 22);
+    poly([wallL(0.41,y), wallL(0.50+k*0.025,y), wallL(0.50+k*0.025,y-2), wallL(0.41,y-2)], 22);
   }
   // 벽등
-  for (const t of [0.08, 0.53]){
+  for (const t of [0.35, 0.64]){
     const a = wallL(t, r(1.66)), b = wallL(t, r(1.52));
     poly([a,[a[0]+2,a[1]-1],[b[0]+2,b[1]-1],b], 2);
     poly([[b[0]-3,b[1]],[b[0]+6,b[1]-4],[b[0]+6,b[1]+4],[b[0]-3,b[1]+7]], 18);
@@ -987,7 +1013,7 @@ function drawWallDecor(){
 function drawCounter(){
   const tl = (u,v) => { const p = flo(u,v); return [p[0], p[1]-CT.h]; };
   const dn = (u,v,d) => { const q = flo(u,v); return [q[0], q[1]-d]; };
-  poly([flo(CT.u0,CT.v1), flo(CT.u1,CT.v1), tl(CT.u1,CT.v1), tl(CT.u0,CT.v1)], 4);
+  poly([flo(CT.u0,CT.v1), flo(CT.u1,CT.v1), tl(CT.u1,CT.v1), tl(CT.u0,CT.v1)], 5);
   poly([flo(CT.u0,CT.v0), flo(CT.u0,CT.v1), tl(CT.u0,CT.v1), tl(CT.u0,CT.v0)], 3);
   for (let k=1;k<6;k++){
     const u = CT.u0 + k*(CT.u1-CT.u0)/6;
@@ -995,8 +1021,8 @@ function drawCounter(){
   }
   poly([dn(CT.u0,CT.v1,5), dn(CT.u1,CT.v1,5), flo(CT.u1,CT.v1), flo(CT.u0,CT.v1)], 3);
   poly([dn(CT.u0,CT.v1,CT.h-4), dn(CT.u1,CT.v1,CT.h-4), dn(CT.u1,CT.v1,CT.h-6), dn(CT.u0,CT.v1,CT.h-6)], 5);
-  poly([tl(CT.u0,CT.v0), tl(CT.u1,CT.v0), tl(CT.u1,CT.v1), tl(CT.u0,CT.v1)], 6);
-  poly([tl(CT.u0,CT.v1), tl(CT.u1,CT.v1), dn(CT.u1,CT.v1,CT.h-2), dn(CT.u0,CT.v1,CT.h-2)], 7);
+  poly([tl(CT.u0,CT.v0), tl(CT.u1,CT.v0), tl(CT.u1,CT.v1), tl(CT.u0,CT.v1)], 7);
+  poly([tl(CT.u0,CT.v1), tl(CT.u1,CT.v1), dn(CT.u1,CT.v1,CT.h-2), dn(CT.u0,CT.v1,CT.h-2)], 8);
 
   // 진열장 — 유리를 덮으면 안이 안 보이므로 열린 틀
   const cv = CT.v1-0.02, ch = SC.caseH;
@@ -1010,14 +1036,14 @@ function drawCounter(){
   poly([cbp(CASE.u1), [cbp(CASE.u1)[0]-2,cbp(CASE.u1)[1]-1], [ct(CASE.u1)[0]-2,ct(CASE.u1)[1]-1], ct(CASE.u1)], 3);
 
   // 금전등록기
-  const q = flo(0.56,(CT.v0+CT.v1)/2), rx = q[0]-8, ry = q[1]-CT.h-r(0.30);
+  const q = flo(0.70,(CT.v0+CT.v1)/2), rx = q[0]-8, ry = q[1]-CT.h-r(0.30);
   box(rx, ry+5, 17, 11, 33); box(rx+1, ry+6, 15, 5, 27);
   box(rx+4, ry, 10, 6, 34); box(rx+5, ry+1, 8, 4, 11);
 }
 
 /* 주인 — 키 P. 매대 뒤에 서서 하반신이 가려진다. */
 function drawKeeper(){
-  const p = flo(0.44, CT.v0-0.05);
+  const p = flo(0.52, CT.v0-0.05);
   const x = Math.round(p[0]) - r(0.16), y = Math.round(p[1]) - P;
   const w = r(0.32);
   box(x, y+r(0.46), w, r(0.54), 11);                 // 셔츠
@@ -1084,17 +1110,19 @@ function drawScene(){
   drawWall(wallR, false);
   drawWallDecor();
   cabinet(wallR, outR, RC.t0, RC.t1, RC.boards, RC.top, DEPTH_SHELF);
+  ceilingRail(wallR, outR, RAIL.t0, RAIL.t1, RAIL.h, DEPTH_WALL);
+  cabinet(wallL, outL, LC.t0, LC.t1, LC.boards, LC.top, DEPTH_SHELF);
   shelfBoard(wallL, outL, LS.t0, LS.t1, LS.h, DEPTH_WALL, true);
 
   buildSlots();
   const list = items.length ? items : examples;
 
-  place(list, 0, 15);        // 벽 진열장 · 벽 선반 — 매대보다 뒤
+  place(list, 0, 25);        // 벽에 붙은 것 전부 — 매대보다 뒤
   drawKeeper();
   drawCounter();
-  place(list, 15, 19);       // 매대 위 · 진열장 안
+  place(list, 25, 29);       // 매대 위 · 진열대 안
   drawFurniture();
-  place(list, 19, SLOTS.length);
+  place(list, 29, SLOTS.length);
 }
 
 function place(list, from, to){
@@ -1103,9 +1131,13 @@ function place(list, from, to){
     if (!sp || !slot) continue;
     const k = Math.min(1, slot.max / sp.height);
     const w = Math.max(1, Math.round(sp.width*k)), h = Math.max(1, Math.round(sp.height*k));
+    const x = Math.round(slot.x - w/2);
+    // 놓는 것은 아래를 기준으로, 매다는 것은 위를 기준으로 붙인다
+    const y = slot.hang ? Math.round(slot.y) : Math.round(slot.y - h);
+    if (slot.hang) box(slot.x-1, slot.y-4, 2, 5, 2);      // 걸린 끈
     stampCv.width = sp.width; stampCv.height = sp.height;
     stampCv.getContext('2d').putImageData(sp, 0, 0);
-    g.drawImage(stampCv, Math.round(slot.x - w/2), Math.round(slot.y - h), w, h);
+    g.drawImage(stampCv, x, y, w, h);
   }
 }
 
