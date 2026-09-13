@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pic&amp;Pix</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Galmuri11:wght@400;700&display=swap">
+<style>
+:root{
+  --void:#141018; --panel:#1D1823; --line:#322A3C; --line-2:#463C52;
+  --amber:#EFB552; --cyan:#6FD3D8;
+  --text:#EDE7F2; --dim:#9C91A8; --faint:#6B6178;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100dvh; background:var(--void); color:var(--text);
+  font-family:"IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Malgun Gothic",sans-serif;
+  font-size:14px; line-height:1.6; -webkit-font-smoothing:antialiased;
+  display:flex; align-items:center; justify-content:center;
+  padding:40px 18px;
+}
+.wrap{width:100%; max-width:520px; display:flex; flex-direction:column; gap:26px}
+h1{
+  font-family:"Galmuri11","IBM Plex Sans KR",monospace;
+  font-size:30px; margin:0; letter-spacing:.02em;
+}
+h1 em{font-style:normal; color:var(--amber)}
+.lede{margin:8px 0 0; color:var(--dim); font-size:13px; max-width:42ch}
+.cards{display:flex; flex-direction:column; gap:10px}
+a.card{
+  display:block; text-decoration:none; color:inherit;
+  border:1px solid var(--line-2); background:var(--panel);
+  padding:16px 17px; transition:border-color .12s, background .12s;
+}
+a.card:hover{border-color:var(--amber); background:#262030}
+a.card:focus-visible{outline:1px solid var(--amber); outline-offset:2px}
+.row{display:flex; align-items:baseline; justify-content:space-between; gap:12px}
+.name{font-weight:600; font-size:15px}
+.tag{
+  font-family:"IBM Plex Mono",monospace; font-size:10.5px;
+  letter-spacing:.08em; color:var(--faint); text-transform:uppercase; white-space:nowrap;
+}
+.card p{margin:6px 0 0; font-size:12.5px; color:var(--dim)}
+.card.live .tag{color:var(--cyan)}
+footer{
+  font-family:"IBM Plex Mono",monospace; font-size:10.5px;
+  letter-spacing:.06em; color:var(--faint);
+}
+footer a{color:var(--faint)}
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>Pic<em>&amp;</em>Pix</h1>
+      <p class="lede">소중한 물건을 찍으면 게임 에셋이 되어 내 가게에 진열됩니다. 만드는 중인 것들.</p>
+    </header>
+
+    <nav class="cards">
+      <a class="card live" href="picnpix/">
+        <span class="row"><span class="name">Pic&amp;Pix</span><span class="tag">asset forge</span></span>
+        <p>사진 → 픽셀 에셋 변환기와 아이소메트릭 가게. 진열 자리 34개.</p>
+      </a>
+      <a class="card" href="prototype/">
+        <span class="row"><span class="name">어따뒀지</span><span class="tag">archived</span></span>
+        <p>오래 넣어둔 물건을 문장으로 찾는 앱. 여기서 시작해서 Pic&amp;Pix로 넘어왔습니다.</p>
+      </a>
+    </nav>
+
+    <footer>
+      <a href="https://github.com/han8877/artlib">github.com/han8877/artlib</a>
+    </footer>
+  </main>
+</body>
+</html>
