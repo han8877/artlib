@@ -25,8 +25,15 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:h
 #meter{height:3px;background:#333;border-radius:2px;margin-top:5px;overflow:hidden}
 #meter i{display:block;height:100%;width:0;background:var(--accent)}
 .hudbtns{display:flex;gap:6px;pointer-events:auto}
-.iconbtn{background:rgba(0,0,0,.5);border:1px solid #333;color:#ddd;border-radius:8px;
+.iconbtn{white-space:nowrap;background:rgba(0,0,0,.5);border:1px solid #333;color:#ddd;border-radius:8px;
   height:32px;min-width:32px;padding:0 9px;font-size:13px;cursor:pointer;backdrop-filter:blur(6px)}
+.iconbtn.cnt{display:inline-flex;align-items:center;font:11px ui-monospace,Menlo,monospace;min-width:40px;justify-content:center;pointer-events:none}
+#shot{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;z-index:9;padding:16px}
+#shot.on{display:flex}
+#shot .box{background:#151517;border:1px solid var(--line2);border-radius:14px;padding:14px;width:min(420px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px}
+#shot .ratios{display:flex;gap:8px}#shot .ratios .btn{flex:1}
+#shot img{width:100%;max-height:52vh;object-fit:contain;background:#000;border-radius:8px;display:block}
+#shot .acts{display:flex;gap:8px;flex-wrap:wrap}#shot .acts .btn{flex:1}
 #hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);color:var(--dim);
   font-size:12px;background:rgba(0,0,0,.5);padding:6px 12px;border-radius:20px;pointer-events:none;
   white-space:nowrap;transition:opacity .4s}
@@ -64,6 +71,7 @@ h4:first-child{margin-top:2px}
 .mats{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:7px}
 .mat{background:none;border:1px solid var(--line2);border-radius:10px;padding:4px;cursor:pointer;
   color:var(--dim);font-size:11px;font-family:inherit;display:flex;flex-direction:column;gap:4px;align-items:stretch}
+.mgrp{grid-column:1/-1;color:var(--dim);font-size:12px;margin:8px 0 0}
 .mat canvas{width:100%;aspect-ratio:1;border-radius:7px;display:block;background:#222}
 .mat.on{border-color:var(--accent);color:var(--text)}
 .swatches{display:flex;gap:6px;flex-wrap:wrap}
@@ -90,8 +98,11 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
         <div id="meter"><i id="mi"></i></div>
       </div>
       <div class="hudbtns">
+        <button class="iconbtn" id="bLess" title="가루 줄이기">−</button>
+        <span class="iconbtn cnt" id="cntLbl">12k</span>
+        <button class="iconbtn" id="bMore" title="가루 늘리기">＋</button>
         <button class="iconbtn" id="bScatter" title="흩뿌리기">↺</button>
-        <button class="iconbtn" id="bShot" title="이미지 저장">⤓</button>
+        <button class="iconbtn" id="bShot" title="캡처 저장">캡처</button>
         <button class="iconbtn" id="bHide" title="UI 숨기기">◐</button>
       </div>
     </div>
@@ -99,6 +110,13 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
     <div id="busy">판 재질 생성 중…</div>
   </div>
 
+  <div id="shot"><div class="box">
+    <div style="color:var(--dim)">캡처 비율</div>
+    <div class="ratios"><button class="btn" data-r="1:1">1:1</button><button class="btn" data-r="3:4">3:4</button><button class="btn" data-r="9:16">9:16</button></div>
+    <img id="shotImg" alt="캡처 미리보기">
+    <div class="acts"><button class="btn" id="shotSave">저장</button><button class="btn" id="shotShare" hidden>공유·사진에 저장</button><button class="btn" id="shotClose">닫기</button></div>
+    <p class="note" style="margin:0">저장이 안 되면 미리보기 이미지를 길게 눌러 저장하세요.</p>
+  </div></div>
   <div id="panel">
     <div class="tabs">
       <button data-tab="snd" class="on">소리</button>
@@ -157,7 +175,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
           </select>
           <label class="toggle"><input type="checkbox" id="shadow" checked> 그림자</label>
         </div>
-        <label class="ctl">입자 수<input type="range" id="count" min="5000" max="40000" step="1000" value="12000"><output id="counto"></output></label>
+        <label class="ctl">입자 수<input type="range" id="count" min="1000" max="60000" step="1000" value="12000"><output id="counto"></output></label>
         <label class="ctl">크기<input type="range" id="psize" min="5" max="40" value="13"><output id="psizeo"></output></label>
         <label class="ctl">불투명도<input type="range" id="palpha" min="15" max="100" value="92"><output id="palphao"></output></label>
         <label class="ctl">색 흔들림<input type="range" id="pjit" min="0" max="60" value="10"><output id="pjito"></output></label>
@@ -325,7 +343,7 @@ const MATS=[
    h:(X,Y)=>{const p=4,u=X/p+vnoise(Y/40,0,38)*.6,v=Y/p+vnoise(X/40,5,39)*.6,ix=Math.floor(u),iy=Math.floor(v),fx=u-ix,fy=v-iy;
      const th=.6+.4*vnoise(ix*.37,iy*.11,40);return ((ix+iy)&1?Math.sin(Math.PI*fy):Math.sin(Math.PI*fx))*th;},
    m:(X,Y)=>.9+.16*vnoise(X/4,Y/70,41)},
- {id:'hanji',name:'한지',col:'#f3ead6',bump:.5,h:(X,Y)=>fbm(X/18,Y/18,4,42),
+ {id:'hanji',name:'한지(기본)',col:'#f3ead6',bump:.5,h:(X,Y)=>fbm(X/18,Y/18,4,42),
    m:(X,Y)=>.95+.08*fbm(X/50,Y/50,3,43),post:'fiber'},
  {id:'kraft',name:'크라프트지',col:'#b38a5c',bump:.5,h:(X,Y)=>fbm(X/5,Y/5,3,44),
    m:(X,Y)=>.92+.14*fbm(X/30,Y/30,3,45),post:'kraft'},
@@ -343,8 +361,63 @@ const MATS=[
    h:(X,Y)=>{const w=worley(X/12,Y/12,57,1);return sstep(0,.12,w[1]-w[0])*.8+fbm(X/3,Y/3,2,58)*.2;},
    m:(X,Y)=>.9+.15*fbm(X/70,Y/70,3,59)},
  {id:'felt',name:'펠트',col:'#2d3b4f',bump:.4,h:(X,Y)=>fbm(X/1.5,Y/1.5,3,60),post:'fiber'},
+ {id:'cork',name:'코르크',col:'#b07e4f',bump:1.2,h:(X,Y)=>{const w=worley(X/4,Y/4,61,1);return w[0]*.7+fbm(X/2,Y/2,2,62)*.3;},
+   m:(X,Y)=>.85+.25*hash2((X/4)|0,(Y/4)|0,63)},
+ {id:'wcXRough',name:'수채화지 극황목',col:'#f6f2e8',bump:1.4,
+   h:(X,Y)=>{const a=fbm(X/26,Y/26,4,64),w=worley(X/34,Y/34,65,1)[0];return a*.55+(1-w)*.45;}},
+ {id:'drawing',name:'도화지',col:'#f7f5ee',bump:.5,h:(X,Y)=>fbm(X/3,Y/3,3,66)},
+ {id:'ingres',name:'앙그르지(레이드)',col:'#e8e0cd',bump:.4,h:(X,Y)=>fbm(X/3,Y/3,3,67),fx:{laid:{gap:3,chain:40,a:.09}}},
+ {id:'charcoal',name:'목탄지',col:'#efebe0',bump:.8,h:(X,Y)=>fbm(X/2.5,Y/2.5,3,68)*.7+Math.abs(Math.sin(Y*1.25+fbm(X/20,Y/20,2,69)*2))*.3,fx:{laid:{gap:2.8,chain:32,a:.07}}},
+ {id:'printmk',name:'판화지(코튼)',col:'#f5f2ea',bump:.45,h:(X,Y)=>fbm(X/7,Y/7,4,70),m:(X,Y)=>.97+.05*fbm(X/25,Y/25,3,71)},
+ {id:'leathack',name:'레자크(엠보스)',col:'#e6dac2',bump:1.6,
+   h:(X,Y)=>{const w=worley(X/3.2,Y/3.2,72,1);return sstep(0,.25,w[1]-w[0])*.7+fbm(X/12,Y/12,2,73)*.3;}},
+ {id:'artcoat',name:'아트지(코팅)',col:'#fbfbfb',bump:.05,h:(X,Y)=>fbm(X/60,Y/60,2,74)*.3,post:'gloss'},
+ {id:'pearl',name:'펄지',col:'#ebe6ee',bump:.3,h:(X,Y)=>fbm(X/2,Y/2,2,75)*.5,
+   m:(X,Y)=>.95+.1*hash2(X|0,Y|0,76),fx:{pearl:.35,specks:[{n:5000,size:[.3,.7],cols:['255,255,255'],a:.6}]}},
+ {id:'tracing',name:'트레이싱지',col:'#e1e2de',bump:.05,h:()=>0,m:(X,Y)=>.95+.07*fbm(X/50,Y/50,4,77),post:'gloss'},
+ {id:'newsprint',name:'갱지(크로키지)',col:'#ddd5bf',bump:.4,h:(X,Y)=>fbm(X/2,Y/2,2,78),
+   fx:{specks:[{n:2500,size:[.3,1],cols:['70,65,55','110,100,85'],a:.35}],fibers:[{n:600,len:[4,14],w:.5,col:'90,80,60',a:.15}]}},
+ {id:'boxboard',name:'마분지(회색보드)',col:'#8b8780',bump:.7,h:(X,Y)=>fbm(X/4,Y/4,3,79),
+   fx:{specks:[{n:3000,size:[.4,1.6],cols:['40,38,34','160,155,145','90,70,50'],a:.45}],fibers:[{n:1500,len:[5,20],w:.6,col:'50,45,40',a:.2}]}},
+ {id:'jute',name:'마대 캔버스(거친)',col:'#b39566',bump:2,
+   h:(X,Y)=>{const p=13,u=X/p+vnoise(Y/60,1,80)*.5,v=Y/p+vnoise(X/60,2,81)*.5,ix=Math.floor(u),iy=Math.floor(v),fx_=u-ix,fy=v-iy;
+     const th=.55+.45*vnoise(ix*.5,iy*.3,82);return ((ix+iy)&1?Math.sin(Math.PI*fy):Math.sin(Math.PI*fx_))*th+hash2(X|0,Y|0,83)*.12;},
+   fx:{fibers:[{n:500,len:[8,30],w:.8,col:'230,210,170',a:.35}]}},
+ {id:'soonji',name:'순지',col:'#f6f1e4',bump:.25,h:(X,Y)=>fbm(X/10,Y/10,3,84)*.6,
+   m:(X,Y)=>.97+.05*fbm(X/14,Y/14,4,85),fx:{fibers:[{n:4000,len:[12,40],w:.45,col:'255,255,250',a:.22},{n:800,len:[8,25],w:.4,col:'150,130,100',a:.08}]}},
+ {id:'hwaseon',name:'화선지',col:'#f9f6ee',bump:.15,h:(X,Y)=>fbm(X/6,Y/6,2,86)*.5,
+   fx:{fibers:[{n:1500,len:[6,20],w:.35,col:'255,255,255',a:.2}]}},
+ {id:'jangji',name:'장지',col:'#f0e7d2',bump:.7,h:(X,Y)=>fbm(X/14,Y/14,4,87),m:(X,Y)=>.93+.1*fbm(X/30,Y/30,4,88),
+   fx:{fibers:[{n:3000,len:[20,60],w:.8,col:'255,252,240',a:.25},{n:1200,len:[15,50],w:.7,col:'120,95,60',a:.1}]}},
+ {id:'dakji',name:'닥지(굵은 섬유)',col:'#e9dec4',bump:.9,h:(X,Y)=>fbm(X/12,Y/12,4,89),m:(X,Y)=>.9+.14*fbm(X/25,Y/25,4,90),
+   fx:{fibers:[{n:1400,len:[40,110],w:1.6,col:'140,110,70',a:.22,curl:.7},{n:1800,len:[30,90],w:1.2,col:'255,250,235',a:.3,curl:.7}]}},
+ {id:'piji',name:'피지(껍질 섞인)',col:'#ece2cc',bump:.6,h:(X,Y)=>fbm(X/12,Y/12,4,91),
+   fx:{fibers:[{n:1500,len:[15,50],w:.7,col:'255,252,240',a:.25}],specks:[{n:2600,size:[1,5],cols:['95,65,35','70,50,30','130,95,55'],a:.8,flat:1}]}},
+ {id:'taeji',name:'태지(이끼 섬유)',col:'#efe9d6',bump:.5,h:(X,Y)=>fbm(X/12,Y/12,4,92),
+   fx:{fibers:[{n:1600,len:[15,60],w:.9,col:'70,110,55',a:.45,curl:1.2},{n:700,len:[10,40],w:.7,col:'40,70,40',a:.4,curl:1.4}]}},
+ {id:'unyong',name:'운용지(구름 섬유)',col:'#f3eddd',bump:.4,h:(X,Y)=>fbm(X/16,Y/16,4,93),
+   fx:{fibers:[{n:900,len:[90,260],w:1.6,col:'255,255,250',a:.3,curl:1.6},{n:500,len:[60,180],w:1,col:'200,185,150',a:.12,curl:1.6}]}},
+ {id:'flower',name:'꽃잎한지(초화지)',col:'#f4eee0',bump:.4,h:(X,Y)=>fbm(X/12,Y/12,4,94),
+   fx:{fibers:[{n:1500,len:[15,45],w:.6,col:'255,252,240',a:.25}],specks:[{n:260,size:[3,8],cols:['232,120,150','245,200,80','170,120,200','240,150,90'],a:.75,flat:1},{n:200,size:[3,7],cols:['90,140,70','110,150,80'],a:.7,flat:1}]}},
+ {id:'naksu',name:'낙수지(구멍 무늬)',col:'#f2ecdb',bump:.4,h:(X,Y)=>fbm(X/12,Y/12,4,95),
+   fx:{fibers:[{n:2000,len:[15,45],w:.6,col:'255,252,240',a:.25}],holes:{n:420,size:[3,11]}}},
+ {id:'gamji',name:'감물 한지',col:'#a5683c',bump:.6,h:(X,Y)=>fbm(X/12,Y/12,4,96),m:(X,Y)=>.85+.25*fbm(X/40,Y/40,4,97),
+   fx:{fibers:[{n:2000,len:[15,55],w:.7,col:'80,45,20',a:.25},{n:1200,len:[15,50],w:.6,col:'210,160,110',a:.2}]}},
+ {id:'indigo',name:'쪽물 한지',col:'#2f4b78',bump:.5,h:(X,Y)=>fbm(X/12,Y/12,4,98),m:(X,Y)=>.88+.22*fbm(X/45,Y/45,4,99),
+   fx:{fibers:[{n:2500,len:[15,55],w:.7,col:'170,195,230',a:.22}]}},
+ {id:'goldleaf',name:'금박 한지',col:'#f0e6cf',bump:.5,h:(X,Y)=>fbm(X/12,Y/12,4,100),
+   fx:{fibers:[{n:1800,len:[15,45],w:.6,col:'255,252,240',a:.25}],gold:{n:220,size:[3,12]}}},
+ {id:'silk',name:'비단(견)',col:'#eee1c0',bump:.6,
+   h:(X,Y)=>{const p=2.4,u=X/p,v=Y/p,ix=Math.floor(u),iy=Math.floor(v);return ((ix+iy)&1?Math.sin(Math.PI*(v-iy)):Math.sin(Math.PI*(u-ix)))*.8;},
+   m:(X,Y)=>.95+.06*fbm(X/40,Y/8,3,101),fx:{sheen:.07}},
 ];
 const MATMAP=Object.fromEntries(MATS.map(m=>[m.id,m]));
+const MAT_GROUPS=[
+ ['금속·광택',['matte','brushed','brass','copper','glass','acrylic','artcoat','pearl','tracing']],
+ ['미술용지',['wcXRough','wcRough','wcCold','wcHot','kent','drawing','printmk','ingres','charcoal','mermaid','leathack','honey','sanded','black','newsprint','recycled','kraft','boxboard']],
+ ['한지·동양화',['hanji','soonji','hwaseon','jangji','dakji','piji','taeji','unyong','flower','naksu','gamji','indigo','goldleaf','silk']],
+ ['천·기타 재질',['canvas','linen','jute','felt','velvet','wood','cork','leather','concrete','marble','slate']],
+];
 
 function hexRgb(h){const n=parseInt(h.slice(1),16);return [n>>16&255,n>>8&255,n&255];}
 
@@ -401,7 +474,39 @@ function makeTexture(mat,colHex,T,zoom){
     g2.addColorStop(.18,'rgba(255,255,255,0)');g2.addColorStop(.24,'rgba(255,255,255,.07)');g2.addColorStop(.30,'rgba(255,255,255,0)');
     x2.fillStyle=g2;x2.fillRect(-T,-T,2*T,2*T);x2.restore();
   }
+  if(mat.fx) applyFx(x2,mat.fx,T,k,rnd);
   return c;
+}
+/* 재질 장식: 섬유·티끌·레이드 줄·구멍·금박·펄 (단위: 판 지름 1024) */
+function applyFx(x,fx,T,k,rnd){
+  const pu=1/k, area=Math.pow(T*k/1024,2); x.lineCap='round';
+  (fx.fibers||[]).forEach(f=>{const n=Math.round(f.n*area);
+    for(let i=0;i<n;i++){const px=rnd()*T,py=rnd()*T,L=(f.len[0]+rnd()*(f.len[1]-f.len[0]))*pu,a=rnd()*Math.PI*2,cu=f.curl||.5;
+      x.strokeStyle=`rgba(${f.col},${Math.min(1,f.a*1.7*(.5+rnd()*.7))})`;x.lineWidth=Math.max(.6,(f.w*1.8*(.5+rnd()))*pu);
+      x.beginPath();x.moveTo(px,py);
+      x.bezierCurveTo(px+Math.cos(a)*L*.33+(rnd()-.5)*L*cu,py+Math.sin(a)*L*.33+(rnd()-.5)*L*cu,
+        px+Math.cos(a)*L*.66+(rnd()-.5)*L*cu,py+Math.sin(a)*L*.66+(rnd()-.5)*L*cu,px+Math.cos(a)*L,py+Math.sin(a)*L);x.stroke();}});
+  (fx.specks||[]).forEach(f=>{const n=Math.round(f.n*area);
+    for(let i=0;i<n;i++){x.fillStyle=`rgba(${f.cols[(rnd()*f.cols.length)|0]},${f.a*(.5+rnd()*.6)})`;
+      const r=(f.size[0]+rnd()*(f.size[1]-f.size[0]))*pu,px=rnd()*T,py=rnd()*T;
+      x.beginPath();x.ellipse(px,py,Math.max(.4,r),Math.max(.4,r*(f.flat?(.3+rnd()*.4):(.7+rnd()*.5))),rnd()*3.14,0,7);x.fill();}});
+  if(fx.laid){const L=fx.laid;
+    for(let y=0;y<T;y+=L.gap*pu){x.fillStyle=`rgba(0,0,0,${L.a})`;x.fillRect(0,y,T,Math.max(.5,.35*L.gap*pu));}
+    for(let X=rnd()*L.chain*pu;X<T;X+=L.chain*pu){x.fillStyle=`rgba(0,0,0,${L.a*1.4})`;x.fillRect(X,0,Math.max(.6,1.4*pu),T);}}
+  if(fx.holes){const n=Math.round(fx.holes.n*area);
+    for(let i=0;i<n;i++){const px=rnd()*T,py=rnd()*T,r=(fx.holes.size[0]+rnd()*(fx.holes.size[1]-fx.holes.size[0]))*pu;
+      x.fillStyle='rgba(30,24,15,.28)';x.beginPath();
+      for(let j=0;j<=10;j++){const a=j/10*Math.PI*2,rr=r*(.7+rnd()*.5);x.lineTo(px+Math.cos(a)*rr,py+Math.sin(a)*rr);}x.fill();
+      x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=Math.max(.5,.8*pu);x.stroke();}}
+  if(fx.gold){const n=Math.round(fx.gold.n*area);
+    for(let i=0;i<n;i++){const px=rnd()*T,py=rnd()*T,r=(fx.gold.size[0]+rnd()*(fx.gold.size[1]-fx.gold.size[0]))*pu;
+      const g=x.createLinearGradient(px-r,py-r,px+r,py+r);g.addColorStop(0,'#f6e08a');g.addColorStop(.5,'#c99a2e');g.addColorStop(1,'#8a6418');
+      x.fillStyle=g;x.beginPath();for(let j=0;j<6;j++){const a=j/6*Math.PI*2+rnd(),rr=r*(.4+rnd()*.8);x.lineTo(px+Math.cos(a)*rr,py+Math.sin(a)*rr);}x.fill();}}
+  if(fx.sheen){const g=x.createLinearGradient(0,0,T,T);
+    for(let i=0;i<=8;i++)g.addColorStop(i/8,`rgba(255,255,255,${(i%2?fx.sheen:0)})`);x.fillStyle=g;x.fillRect(0,0,T,T);}
+  if(fx.pearl){const g=x.createLinearGradient(0,T,T,0);
+    ['255,200,230','200,230,255','230,255,210','255,230,200','220,200,255'].forEach((c,i,a)=>g.addColorStop(i/(a.length-1),`rgba(${c},${fx.pearl})`));
+    x.globalCompositeOperation='soft-light';x.fillStyle=g;x.fillRect(0,0,T,T);x.globalCompositeOperation='source-over';}
 }
 
 let texCanvas=null, texKey='';
@@ -685,7 +790,34 @@ function toggleFold(){$('panel').classList.toggle('closed');$('bFold').textConte
 $('bFold').onclick=toggleFold;
 $('bHide').onclick=()=>{$('app').classList.toggle('hideui');requestAnimationFrame(resize);};
 $('bScatter').onclick=scatter;
-$('bShot').onclick=()=>{cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='cymatics-'+Date.now()+'.png';a.click();});};
+// 캡처: 1:1 / 3:4 / 9:16
+let shotBlob=null, shotRatio='1:1', shotUrl='';
+function makeShot(ratio){
+  shotRatio=ratio;
+  document.querySelectorAll('#shot [data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===ratio));
+  const [rw,rh]=ratio.split(':').map(Number), L=2160;
+  const ow=rh>=rw?Math.round(L*rw/rh):L, oh=rh>=rw?L:Math.round(L*rh/rw);
+  const o=document.createElement('canvas');o.width=ow;o.height=oh;const c=o.getContext('2d');
+  c.fillStyle='#000';c.fillRect(0,0,ow,oh);
+  const m=R*1.08, sx=Math.max(0,cx-m), sy=Math.max(0,cy-m), sw=Math.min(W-sx,2*m), sh=Math.min(H-sy,2*m);
+  const D=Math.min(ow,oh)*.94, k=D/(2*m);
+  c.imageSmoothingQuality='high';
+  c.drawImage(cv,sx,sy,sw,sh,ow/2-(cx-sx)*k,oh/2-(cy-sy)*k,sw*k,sh*k);
+  o.toBlob(b=>{shotBlob=b;if(shotUrl)URL.revokeObjectURL(shotUrl);shotUrl=URL.createObjectURL(b);$('shotImg').src=shotUrl;
+    const f=new File([b],fname(),{type:'image/png'});
+    $('shotShare').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));},'image/png');
+}
+const fname=()=>'cymatics-'+shotRatio.replace(':','x')+'-'+Date.now()+'.png';
+$('bShot').onclick=()=>{$('shot').classList.add('on');makeShot(shotRatio);};
+document.querySelectorAll('#shot [data-r]').forEach(b=>b.onclick=()=>makeShot(b.dataset.r));
+$('shotClose').onclick=()=>$('shot').classList.remove('on');
+$('shot').onclick=e=>{if(e.target.id==='shot')$('shot').classList.remove('on');};
+$('shotSave').onclick=()=>{if(!shotBlob)return;const a=document.createElement('a');a.href=shotUrl;a.download=fname();document.body.appendChild(a);a.click();a.remove();};
+$('shotShare').onclick=async()=>{if(!shotBlob)return;try{await navigator.share({files:[new File([shotBlob],fname(),{type:'image/png'})],title:'사이매틱스'});}catch(e){}};
+// 가루 양 +/-
+function setAmount(n){n=Math.max(1000,Math.min(60000,Math.round(n/1000)*1000));$('count').value=n;$('count').dispatchEvent(new Event('input'));}
+$('bMore').onclick=()=>setAmount(N*1.25+500);
+$('bLess').onclick=()=>setAmount(N*.8-500);
 
 function bindRange(id,fmt,apply){const el=$(id),o=$(id+'o');const f=()=>{const v=+el.value;if(o)o.textContent=fmt(v);apply(v);};el.addEventListener('input',f);f();}
 bindRange('sens',v=>v/100+'×',v=>S.sens=v/100);
@@ -694,7 +826,7 @@ bindRange('fmax',v=>v,v=>{S.fmax=Math.max(v,S.fmin*1.5);});
 bindRange('hold',v=>v+'f',v=>S.hold=v);
 bindRange('toneV',v=>v+'%',v=>{if(oscGain)oscGain.gain.value=v/100*.5;});
 $('toneFo').textContent=toneHz()+'Hz'; $('toneF').oninput=()=>$('toneFo').textContent=toneHz()+'Hz';
-bindRange('count',v=>(v/1000)+'k',v=>{if(v!==N)setCount(v);});
+bindRange('count',v=>(v/1000)+'k',v=>{if(v!==N)setCount(v);$('cntLbl').textContent=(v/1000)+'k';});
 bindRange('psize',v=>(v/10).toFixed(1),v=>S.psize=v/10);
 bindRange('palpha',v=>v+'%',v=>S.palpha=v/100);
 bindRange('pjit',v=>v+'%',v=>{S.pjit=v/100;if(N)assignColors();});
@@ -742,13 +874,14 @@ PLATE_SW.forEach(c=>{const b=document.createElement('button');b.style.background
 let colTimer=0;
 $('plateCol').oninput=e=>{S.plateColor=e.target.value;clearTimeout(colTimer);colTimer=setTimeout(rebuildBgAsync,120);};
 const matEls={};
-MATS.forEach(m=>{
+MAT_GROUPS.forEach(([g,ids])=>{const h=document.createElement('div');h.className='mgrp';h.textContent=g;$('mats').appendChild(h);
+ ids.forEach(id=>{const m=MATMAP[id];
   const b=document.createElement('button');b.className='mat';
   const c=document.createElement('canvas');c.width=c.height=72;b.appendChild(c);
   const t=document.createElement('span');t.textContent=m.name;b.appendChild(t);
   b.onclick=()=>{S.material=m.id;S.plateColor=m.col;$('plateCol').value=m.col;syncMats();rebuildBgAsync();};
   matEls[m.id]=b;$('mats').appendChild(b);
-});
+});});
 function syncMats(){for(const k in matEls)matEls[k].classList.toggle('on',k===S.material);}
 // 미리보기는 탭을 처음 열 때 천천히 생성
 let previewsDone=false;
