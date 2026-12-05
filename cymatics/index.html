@@ -145,7 +145,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
           <input type="color" id="custom" value="#ffffff" title="직접 고르기">
         </div>
         <div class="chips" id="chips"></div>
-        <p class="note">첨부한 오일파스텔 컬러차트 번호와 색입니다(화면 표시는 실제와 다를 수 있음).</p>
+        <p class="note">시넬리에(Sennelier) 오일파스텔 컬러차트의 번호와 색입니다. 색은 차트 사진에서 뽑은 근사값이라 실제와 다를 수 있습니다.</p>
         <h4>가루 질감</h4>
         <div class="row">
           <select id="grain">
@@ -210,7 +210,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
 const $=id=>document.getElementById(id);
 const isMobile = matchMedia('(pointer:coarse)').matches || Math.min(screen.width,screen.height)<700;
 
-/* ---------------- 오일파스텔 컬러차트 (첨부 이미지) ---------------- */
+/* ---------------- 시넬리에(Sennelier) 오일파스텔 컬러차트 — 번호: 근사 색 ---------------- */
 const PALETTE=[
 ['901','#FBF2C6'],['904','#FCF8EA'],['600','#F6E61C'],['603','#F8F09C'],['99','#F7F3AE'],['297','#F8C60F'],['198','#F7EA16'],['341','#F39F1A'],
 ['37','#EC6A1E'],['930','#EE4B22'],['81','#E6461F'],['83','#F1907A'],['700','#E1242A'],['780','#E3202D'],['782','#EE5A69'],['791','#C2222D'],
@@ -714,7 +714,7 @@ $('formula').onchange=e=>{S.formula=e.target.value;fillManual();wantKey='';curId
 // 가루 색 칩
 const chipEls={};
 PALETTE.forEach(([code,hex])=>{
-  const b=document.createElement('button');b.className='chip';b.title=code;
+  const b=document.createElement('button');b.className='chip';b.title='시넬리에 '+code;
   b.innerHTML=`<span class="sw" style="background:${hex}"></span><small>${code}</small>`;
   b.onclick=()=>{
     if(S.mix){const i=S.colors.indexOf(code);if(i>=0){if(S.colors.length>1)S.colors.splice(i,1);}else S.colors.push(code);}
