@@ -32,6 +32,7 @@ jobs:
           cp index.html _site/
           cp -r picnpix _site/
           cp -r prototype _site/
+          cp -r cymatics _site/
           ls -R _site
 
       - uses: actions/configure-pages@v5
