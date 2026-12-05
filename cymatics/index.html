@@ -63,6 +63,11 @@ h4{margin:14px 0 7px;font-size:12px;color:var(--dim);font-weight:500;letter-spac
 h4:first-child{margin-top:2px}
 .note{color:var(--faint);font-size:11.5px;line-height:1.5;margin:6px 0}
 .chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:5px}
+.pows{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.pow{background:#1e1e22;border:1px solid var(--line2);border-radius:9px;padding:6px 7px;color:var(--dim);font:12px/1.25 inherit;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:7px;text-align:left}
+.pow i{flex:none;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.pow.on{border-color:var(--accent);color:var(--text)}
+.sub{color:var(--faint);font-size:11px;margin:8px 0 5px}
 .chip{border:0;padding:0;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
 .chip span.sw{width:100%;aspect-ratio:1;border-radius:7px;border:2px solid transparent;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
@@ -151,9 +156,12 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
 
       <!-- 가루 -->
       <div class="pane" id="p-pw">
+        <h4>1. 가루 종류 (고르면 그 가루의 기본 색·질감으로 바뀝니다)</h4>
+        <div class="pows" id="pows"></div>
+        <div class="row" style="margin-top:8px"><label class="toggle"><input type="checkbox" id="shadow" checked> 그림자</label></div>
+        <h4>2. 색 고르기</h4>
         <div class="row">
-          <button class="btn" data-pre="salt">소금</button>
-          <button class="btn" data-pre="sand">모래</button>
+          <button class="btn" id="bNatural">가루 기본색</button>
           <button class="btn" data-pre="warm">따뜻한 혼합</button>
           <button class="btn" data-pre="cool">차가운 혼합</button>
           <button class="btn" data-pre="rainbow">무지개</button>
@@ -162,19 +170,11 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
           <label class="toggle"><input type="checkbox" id="mix"> 여러 색 섞기 (탭해서 추가/제거)</label>
           <input type="color" id="custom" value="#ffffff" title="직접 고르기">
         </div>
+        <div id="recentBox" hidden><div class="sub">최근 사용</div><div class="chips" id="recent"></div></div>
+        <div class="sub">시넬리에 오일파스텔</div>
         <div class="chips" id="chips"></div>
         <p class="note">시넬리에(Sennelier) 오일파스텔 컬러차트의 번호와 색입니다. 색은 차트 사진에서 뽑은 근사값이라 실제와 다를 수 있습니다.</p>
-        <h4>가루 질감</h4>
-        <div class="row">
-          <select id="grain">
-            <option value="salt">소금 결정 — 또렷한 알갱이</option>
-            <option value="sand">모래 — 크기·명도 들쭉날쭉</option>
-            <option value="pastel">파스텔 가루 — 부드럽게 겹침</option>
-            <option value="fine">미세 분말 — 고운 먼지</option>
-            <option value="glitter">반짝이 — 간헐적 하이라이트</option>
-          </select>
-          <label class="toggle"><input type="checkbox" id="shadow" checked> 그림자</label>
-        </div>
+        <h4>3. 양과 모양</h4>
         <label class="ctl">입자 수<input type="range" id="count" min="1000" max="60000" step="1000" value="12000"><output id="counto"></output></label>
         <label class="ctl">크기<input type="range" id="psize" min="5" max="40" value="13"><output id="psizeo"></output></label>
         <label class="ctl">불투명도<input type="range" id="palpha" min="15" max="100" value="92"><output id="palphao"></output></label>
@@ -243,24 +243,36 @@ const PALETTE=[
 ];
 const PAL=Object.fromEntries(PALETTE);
 const PRESETS={
-  salt:{codes:['525'],grain:'salt',jit:6},
-  sand:{codes:['453','115','239','104','508'],grain:'sand',jit:18},
-  warm:{codes:['297','341','37','930','782','944'],grain:'pastel',jit:10},
-  cool:{codes:['621','391','714','722','256','284'],grain:'pastel',jit:10},
-  rainbow:{codes:['700','37','297','600','760','722','391','621','283','795'],grain:'pastel',jit:8},
+  warm:['297','341','37','930','782','944'],
+  cool:['621','391','714','722','256','284'],
+  rainbow:['700','37','297','600','760','722','391','621','283','795'],
 };
-const GRAINS={
-  salt:{size:1.0,alpha:.95,svar:.25,lum:.06,shadow:1},
-  sand:{size:1.15,alpha:.95,svar:.7,lum:.22,shadow:1},
-  pastel:{size:1.35,alpha:.6,svar:.45,lum:.08,shadow:.4},
-  fine:{size:.75,alpha:.75,svar:.3,lum:.05,shadow:.5},
-  glitter:{size:1.0,alpha:.9,svar:.35,lum:.1,shadow:.8,sparkle:1},
+/* 가루 종류: size 크기, alpha 불투명, svar 크기편차, lum 명도편차, shadow 그림자, shape 모양,
+   mob 움직임(가벼울수록 큼), sparkle 반짝임, metal 금속광, pearl 펄, trail 지나간 자국, cols 기본색 */
+const POWDERS={
+  salt:{name:'소금 결정',size:1,alpha:.95,svar:.25,lum:.06,shadow:1,shape:'sq',mob:1,cols:['#ffffff','#f3f5f7']},
+  seasalt:{name:'굵은 소금',size:1.9,alpha:.85,svar:.4,lum:.1,shadow:1,shape:'crystal',mob:.7,sparkle:.015,cols:['#f6f7f4','#e8ebe7','#dde2e1']},
+  sand:{name:'모래',size:1.15,alpha:.95,svar:.7,lum:.22,shadow:1,shape:'sq',mob:.9,cols:['#c7b48a','#d9c49a','#a88a5c','#8a7350','#e3d3b0']},
+  finesand:{name:'고운 바닷모래',size:.8,alpha:.9,svar:.3,lum:.12,shadow:.8,shape:'sq',mob:1,cols:['#e8dcc0','#d8c8a4','#f0e6cf']},
+  pastel:{name:'컬러 파스텔 가루',size:1.35,alpha:.6,svar:.45,lum:.08,shadow:.4,shape:'puff',mob:1.1,cols:['#F39F1A','#EE5A69','#8F68B7','#2B8BD5','#21A53D','#F6E61C']},
+  oilcrumb:{name:'오일파스텔 부스러기',size:1.7,alpha:.97,svar:.6,lum:.08,shadow:1,shape:'flake',mob:.6,cols:['#F8C60F','#EC6A1E','#E1242A','#2B8BD5','#21A53D']},
+  charcoal:{name:'목탄 가루',size:.8,alpha:.85,svar:.5,lum:.15,shadow:.3,shape:'sq',mob:1.1,trail:.05,cols:['#1a1a1a','#2b2a28','#3d3b38']},
+  graphite:{name:'흑연 가루',size:.8,alpha:.9,svar:.4,lum:.12,shadow:.3,shape:'sq',mob:1,metal:.35,trail:.025,cols:['#3c3f44','#55585e','#2e3034']},
+  flour:{name:'밀가루',size:.7,alpha:.5,svar:.3,lum:.03,shadow:.15,shape:'puff',mob:1.2,cols:['#fbf8f0','#f5f0e2']},
+  sugar:{name:'설탕',size:1.1,alpha:.8,svar:.3,lum:.04,shadow:.7,shape:'crystal',mob:.9,sparkle:.07,cols:['#ffffff','#f2f4f6']},
+  coffee:{name:'커피 가루',size:1,alpha:.95,svar:.5,lum:.3,shadow:.8,shape:'sq',mob:.9,cols:['#3b2414','#4e2f1a','#2a190d','#6b4226']},
+  grain:{name:'좁쌀·곡물',size:1.7,alpha:1,svar:.25,lum:.1,shadow:1,shape:'oval',mob:.5,cols:['#e8c35a','#d9b04a','#f0d27a']},
+  seokchae:{name:'석채·분채',size:1.3,alpha:1,svar:.5,lum:.2,shadow:.9,shape:'crystal',mob:.8,cols:['#1f3f8f','#2e7d5b','#b8322a','#c8963e','#e7e0cf']},
+  gold:{name:'금가루·은가루',size:1.6,alpha:1,svar:.5,lum:.08,shadow:.8,shape:'flake',mob:.9,metal:.7,cols:['#d4af37','#e8c766','#bfc0c8','#e2e2e8']},
+  mica:{name:'운모(펄) 가루',size:1,alpha:.7,svar:.4,lum:.05,shadow:.4,shape:'sq',mob:1.1,pearl:1,cols:['#f2eef6','#e8f0f4']},
+  glitter:{name:'반짝이',size:1,alpha:.9,svar:.35,lum:.1,shadow:.8,shape:'flake',mob:1,sparkle:.04,cols:['#d9d9e0','#e6c86e','#b6d4ef','#e9b7d0']},
+  iron:{name:'철가루',size:1.2,alpha:.95,svar:.4,lum:.1,shadow:.9,shape:'spike',mob:.55,metal:.15,cols:['#3a3b3d','#4a4a4c','#2a2b2c']},
 };
 
 /* ---------------- 상태 ---------------- */
 const S={
   colors:['525'], customColor:null, mix:false,
-  grain:'salt', count:isMobile?10000:14000, psize:1.3, palpha:.92, pjit:.10, shadow:true,
+  powder:'salt', count:isMobile?10000:14000, psize:1.3, palpha:.92, pjit:.10, shadow:true,
   shape:'circle', formula:'bessel', rim:true,
   material:'matte', plateColor:'#0b0b0c',
   sens:1.4, fmin:80, fmax:2400, hold:10, kmax:26, shake:1, pull:1, blend:.14, mix2:true,
@@ -509,6 +521,7 @@ function applyFx(x,fx,T,k,rnd){
     x.globalCompositeOperation='soft-light';x.fillStyle=g;x.fillRect(0,0,T,T);x.globalCompositeOperation='source-over';}
 }
 
+let trailBuf=null;
 let texCanvas=null, texKey='';
 function buildBackground(){
   if(!W) return;
@@ -534,6 +547,7 @@ function buildBackground(){
     g.addColorStop(0,'rgba(255,255,255,.35)');g.addColorStop(.5,'rgba(255,255,255,.06)');g.addColorStop(1,'rgba(0,0,0,.4)');
     b.strokeStyle=g;b.stroke();b.restore(); }
   bgBuf=new Uint32Array(bgCtx.getImageData(0,0,W,H).data.buffer.slice(0));
+  trailBuf=null;
 }
 function rebuildBgAsync(){ $('busy').style.opacity=1; setTimeout(()=>{texKey='';buildBackground();$('busy').style.opacity=0;},30); }
 
@@ -596,7 +610,7 @@ function colorList(){
   return arr.length?arr.map(hexRgb):[[255,255,255]];
 }
 function assignColors(from){
-  const cl=colorList(), g=GRAINS[S.grain];
+  const cl=colorList(), g=POWDERS[S.powder];
   for(let i=from||0;i<N;i++){
     const c=cl[(Math.random()*cl.length)|0];
     const L=1+(Math.random()*2-1)*(S.pjit+g.lum*.5), j=S.pjit*40;
@@ -619,7 +633,7 @@ function setCount(n){
   for(let i=0;i<N;i++){ if(ox&&i<on){px[i]=ox[i];py[i]=oy[i];} else randPos(i); }
   assignColors();
 }
-function scatter(){for(let i=0;i<N;i++)randPos(i);}
+function scatter(){for(let i=0;i<N;i++)randPos(i);trailBuf=null;}
 
 /* ---------------- 오디오 ---------------- */
 let AC=null, analyser=null, freqData=null, timeData=null, srcNode=null, micStream=null, osc=null, oscGain=null, mediaSrc=null;
@@ -722,7 +736,7 @@ function step(dt){
   for(let q=0;q<G*G;q++)fieldCur[q]+=(fieldTgt[q]-fieldCur[q])*bl;
   const e=Math.max(level,manualEnergy); energy+= (e-energy)*.2;
   if(energy<.004)return;
-  const gs=(G-1)/2, sh=.034*S.shake*energy*dt*60, pl=.013*S.pull*Math.min(1,energy*1.5+.2)*dt*60;
+  const mob=POWDERS[S.powder].mob, gs=(G-1)/2, sh=.034*S.shake*mob*energy*dt*60, pl=.013*S.pull*Math.sqrt(mob)*Math.min(1,energy*1.5+.2)*dt*60;
   const circ=S.shape==='circle';
   for(let i=0;i<N;i++){
     let x=px[i],y=py[i];
@@ -743,18 +757,44 @@ function step(dt){
 let tick=0;
 function render(){
   if(!bgBuf||bgBuf.length!==buf.length){return;}
-  buf.set(bgBuf);
-  const g=GRAINS[S.grain], base=S.psize*g.size*SC*1.25, alpha=S.palpha*g.alpha;
-  const shA=S.shadow?.32*g.shadow:0, sparkle=g.sparkle; tick++;
+  const g=POWDERS[S.powder];
+  if(g.trail){ if(!trailBuf)trailBuf=bgBuf.slice(0); buf.set(trailBuf); } else buf.set(bgBuf);
+  const base=S.psize*g.size*SC*1.25, alpha=S.palpha*g.alpha, shape=g.shape;
+  const shA=S.shadow?.32*g.shadow:0, sparkle=g.sparkle||0, metal=g.metal||0, pearl=g.pearl; tick++;
+  const t=tick*.05, laying=g.trail&&energy>.05;
   for(let i=0;i<N;i++){
-    const sx=(cx+px[i]*R)|0, sy=(cy+py[i]*R)|0;
+    const sx=(cx+px[i]*R)|0, sy=(cy+py[i]*R)|0, kk=pk[i];
     let s=Math.round(base*ps[i]); if(s<1)s=1;
     let r=pr[i],gg=pg[i],b=pb[i],a=alpha;
-    if(sparkle&&((pk[i]*977+tick*.15)%1)<.04){r=255;gg=255;b=255;a=1;}
-    if(shA>0) blit(sx+1,sy+1,s,0,0,0,shA);
-    blit(sx,sy,s,r,gg,b,a);
+    if(metal){const f=.5+.5*Math.sin(t*1.6+kk*60),m=metal*f*f*f*f;r+=(255-r)*m;gg+=(255-gg)*m;b+=(255-b)*m;}
+    if(pearl){r=Math.min(255,r+28*Math.sin(t+kk*20));gg=Math.min(255,gg+28*Math.sin(t+2.1+kk*20));b=Math.min(255,b+28*Math.sin(t+4.2+kk*20));}
+    if(sparkle&&((kk*977+tick*.15)%1)<sparkle){r=255;gg=255;b=255;a=1;}
+    if(laying&&Math.random()<.25){const q=sy*W+sx;if(sx>=0&&sx<W&&sy>=0&&sy<H){const p=trailBuf[q],T=g.trail,br=p&255,bg=(p>>8)&255,bb=(p>>16)&255;
+      trailBuf[q]=0xff000000|((bb+(pb[i]-bb)*T)<<16)|((bg+(pg[i]-bg)*T)<<8)|((br+(pr[i]-br)*T)|0);}}
+    if(shape==='sq'){ if(shA>0)blit(sx+1,sy+1,s,0,0,0,shA); blit(sx,sy,s,r,gg,b,a); }
+    else if(shape==='crystal'){ if(shA>0)blit(sx+1,sy+1,s,0,0,0,shA); blitRect(sx-(s>>1),sy-(s>>1),s,s,r,gg,b,a);
+      if(s>=2)blitRect(sx-(s>>1),sy-(s>>1),1,1,255,255,255,.55); }
+    else if(shape==='puff'){ blit(sx,sy,s,r,gg,b,a);
+      const o=Math.max(1,s), s2=Math.max(1,s-1), a2=a*.45;
+      blit(sx+((kk*7%1)*2-1)*o|0,sy+((kk*13%1)*2-1)*o|0,s2,r,gg,b,a2);
+      blit(sx+((kk*17%1)*2-1)*o|0,sy+((kk*29%1)*2-1)*o|0,s2,r,gg,b,a2); }
+    else if(shape==='flake'){ const h=Math.max(1,Math.round(s*.6)), sk=(kk-.5)*1.6;
+      if(shA>0)for(let j=0;j<h;j++)blitRect(sx-(s>>1)+Math.round(j*sk)+1,sy-(h>>1)+j+1,s,1,0,0,0,shA);
+      for(let j=0;j<h;j++)blitRect(sx-(s>>1)+Math.round(j*sk),sy-(h>>1)+j,s,1,r,gg,b,a); }
+    else { // oval / spike: 방향 있는 알갱이
+      const L=shape==='oval'?Math.max(2,Math.round(s*1.7)):Math.max(2,Math.round(s*2.2)), th=shape==='oval'?Math.max(1,Math.round(s*.85)):1;
+      const an=kk*Math.PI*2, dx=Math.cos(an), dy=Math.sin(an);
+      for(let j=0;j<L;j++){const fx=sx+(j-L/2)*dx|0, fy=sy+(j-L/2)*dy|0;
+        if(shA>0)blitRect(fx-(th>>1)+1,fy-(th>>1)+1,th,th,0,0,0,shA*.6); blitRect(fx-(th>>1),fy-(th>>1),th,th,r,gg,b,a);}
+      if(shape==='oval')blitRect(sx-(th>>1),sy-(th>>1),1,1,255,255,240,.35); }
   }
   ctx.putImageData(img,0,0);
+}
+function blitRect(x0,y0,w,h,r,g,b,a){
+  for(let yy=0;yy<h;yy++){const y=y0+yy;if(y<0||y>=H)continue;const row=y*W;
+    for(let xx=0;xx<w;xx++){const x=x0+xx;if(x<0||x>=W)continue;
+      const k=row+x,p=buf[k];const br=p&255,bg=(p>>8)&255,bb=(p>>16)&255;
+      buf[k]=0xff000000|((bb+(b-bb)*a)<<16)|((bg+(g-bg)*a)<<8)|((br+(r-br)*a)|0);}}
 }
 function blit(x0,y0,s,r,g,b,a){
   const h=s>>1; x0-=h;y0-=h;
@@ -836,36 +876,53 @@ bindRange('pull',v=>v+'%',v=>S.pull=v/100);
 bindRange('blend',v=>v,v=>S.blend=v/100);
 $('mixMode').onchange=e=>S.mix2=e.target.checked;
 $('shadow').onchange=e=>S.shadow=e.target.checked;
-$('grain').onchange=e=>{S.grain=e.target.value;assignColors();};
 $('rim').onchange=e=>{S.rim=e.target.checked;buildBackground();};
 $('shape').onchange=e=>{S.shape=e.target.value;
   $('formula').disabled=S.shape==='square'; buildBackground(); for(let i=0;i<N;i++){if(S.shape==='circle'&&px[i]*px[i]+py[i]*py[i]>.97)randPos(i);}
   fillManual(); wantKey=''; curIdx=-1; applyManual(0); };
 $('formula').onchange=e=>{S.formula=e.target.value;fillManual();wantKey='';curIdx=-1;applyManual(0);};
 
-// 가루 색 칩
-const chipEls={};
-PALETTE.forEach(([code,hex])=>{
-  const b=document.createElement('button');b.className='chip';b.title='시넬리에 '+code;
-  b.innerHTML=`<span class="sw" style="background:${hex}"></span><small>${code}</small>`;
-  b.onclick=()=>{
-    if(S.mix){const i=S.colors.indexOf(code);if(i>=0){if(S.colors.length>1)S.colors.splice(i,1);}else S.colors.push(code);}
-    else S.colors=[code];
-    S.customColor=null; syncChips(); assignColors();
-  };
-  chipEls[code]=b;$('chips').appendChild(b);
+// 가루 종류
+const powEls={};
+Object.entries(POWDERS).forEach(([id,pw])=>{
+  const b=document.createElement('button');b.className='pow';
+  const n=pw.cols.length, grad=n>1?`conic-gradient(${pw.cols.map((c,i)=>`${c} ${i/n*100}% ${(i+1)/n*100}%`).join(',')})`:pw.cols[0];
+  b.innerHTML=`<i style="background:${grad}"></i><span>${pw.name}</span>`;
+  b.onclick=()=>selectPowder(id);
+  powEls[id]=b;$('pows').appendChild(b);
 });
-function syncChips(){for(const c in chipEls)chipEls[c].classList.toggle('on',S.colors.includes(c));}
+function selectPowder(id){
+  S.powder=id;trailBuf=null;
+  for(const k in powEls)powEls[k].classList.toggle('on',k===id);
+  naturalColors();
+}
+function naturalColors(){const c=POWDERS[S.powder].cols;S.colors=[...c];S.mix=c.length>1;$('mix').checked=S.mix;syncChips();assignColors();}
+$('bNatural').onclick=naturalColors;
+
+// 가루 색 칩 + 최근 사용(8개)
+let recent=[];try{recent=JSON.parse(localStorage.getItem('cym-recent')||'[]');}catch(e){}
+function pushRecent(c){recent=[c,...recent.filter(x=>x!==c)].slice(0,8);try{localStorage.setItem('cym-recent',JSON.stringify(recent));}catch(e){}renderRecent();}
+function pickColor(c){
+  if(S.mix){const i=S.colors.indexOf(c);if(i>=0){if(S.colors.length>1)S.colors.splice(i,1);}else{S.colors=S.colors.filter(x=>PAL[x]||recent.includes(x)||x===c);S.colors.push(c);}}
+  else S.colors=[c];
+  S.customColor=null; pushRecent(c); syncChips(); assignColors();
+}
+function chipBtn(c){const hex=PAL[c]||c, b=document.createElement('button');b.className='chip';b.dataset.c=c;
+  b.title=PAL[c]?'시넬리에 '+c:hex;
+  b.innerHTML=`<span class="sw" style="background:${hex}"></span><small>${PAL[c]?c:'직접'}</small>`;
+  b.onclick=()=>pickColor(c);return b;}
+const chipEls={};
+PALETTE.forEach(([code])=>{const b=chipBtn(code);chipEls[code]=b;$('chips').appendChild(b);});
+function renderRecent(){const box=$('recent');box.innerHTML='';recent.forEach(c=>box.appendChild(chipBtn(c)));$('recentBox').hidden=!recent.length;syncChips();}
+function syncChips(){document.querySelectorAll('#chips .chip,#recent .chip').forEach(b=>b.classList.toggle('on',S.colors.includes(b.dataset.c)));}
 $('mix').onchange=e=>{S.mix=e.target.checked;if(!S.mix&&S.colors.length>1){S.colors=[S.colors[0]];syncChips();assignColors();}};
-$('custom').oninput=e=>{
-  const hex=e.target.value;
-  if(S.mix){S.colors.push(hex);} else S.colors=[hex];
-  syncChips();assignColors();
-};
+let custTimer=0;
+$('custom').oninput=e=>{const hex=e.target.value;
+  if(S.mix){S.colors=S.colors.filter(x=>!(x.startsWith('#')&&!recent.includes(x)));S.colors.push(hex);} else S.colors=[hex];
+  syncChips();assignColors();};
+$('custom').onchange=e=>pushRecent(e.target.value);
 document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{
-  const p=PRESETS[b.dataset.pre];S.colors=[...p.codes];S.mix=p.codes.length>1;$('mix').checked=S.mix;
-  S.grain=p.grain;$('grain').value=p.grain;$('pjit').value=p.jit;$('pjit').dispatchEvent(new Event('input'));
-  syncChips();assignColors();
+  const p=PRESETS[b.dataset.pre];S.colors=[...p];S.mix=true;$('mix').checked=true;syncChips();assignColors();
 });
 
 // 판 색 / 재질
@@ -899,14 +956,15 @@ $('bManual').onclick=()=>{applyManual(+$('manual').value);manualEnergy=.9;manual
 
 /* ---------------- 시작 ---------------- */
 window.addEventListener('resize',()=>requestAnimationFrame(resize));
-syncChips();syncMats();fillManual();
+renderRecent();syncMats();fillManual();
+selectPowder('salt');
 $('count').value=S.count; $('count').dispatchEvent(new Event('input'));
 $('psize').value=S.psize*10; $('psize').dispatchEvent(new Event('input'));
 resize();
 setTargetMode(modeList()[4],null,0); fieldCur.set(fieldTgt);
 window.__cym={S,applyManual,setEnergy:v=>manualEnergy=v,modeList,
   setMaterial:(id)=>{S.material=id;S.plateColor=MATMAP[id].col;texKey='';buildBackground();},
-  preset:(n)=>document.querySelector(`[data-pre=${n}]`).click()};
+  preset:(n)=>document.querySelector(`[data-pre=${n}]`).click(),selectPowder,pickColor};
 requestAnimationFrame(loop);
 })();
 </script>
