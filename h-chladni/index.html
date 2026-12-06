@@ -134,8 +134,8 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
     <div style="color:var(--dim)">캡처 비율</div>
     <div class="ratios"><button class="btn" data-r="1:1">1:1</button><button class="btn" data-r="3:4">3:4</button><button class="btn" data-r="9:16">9:16</button></div>
     <img id="shotImg" alt="캡처 미리보기">
-    <div class="acts"><button class="btn" id="shotSave">저장</button><button class="btn" id="shotShare" hidden>공유·사진에 저장</button><button class="btn" id="shotClose">닫기</button></div>
-    <p class="note" style="margin:0">저장이 안 되면 미리보기 이미지를 길게 눌러 저장하세요.</p>
+    <div class="acts"><button class="btn" id="shotSave">다운로드 저장</button><button class="btn" id="shotShare" hidden>공유 (갤러리·카톡 등)</button><button class="btn" id="shotClose">닫기</button></div>
+    <p class="note" style="margin:0" id="shotNote">웹페이지는 갤러리에 바로 넣을 수 없어서 '다운로드' 폴더에 저장됩니다. 갤러리 앱의 Download(다운로드) 앨범이나 내 파일 › 다운로드에서 보입니다. 안 되면 미리보기 이미지를 길게 눌러 '이미지 저장'을 누르세요.</p>
   </div></div>
   <div id="panel">
     <div class="tabs">
@@ -870,7 +870,10 @@ $('bShot').onclick=()=>{$('shot').classList.add('on');makeShot(shotRatio);};
 document.querySelectorAll('#shot [data-r]').forEach(b=>b.onclick=()=>makeShot(b.dataset.r));
 $('shotClose').onclick=()=>$('shot').classList.remove('on');
 $('shot').onclick=e=>{if(e.target.id==='shot')$('shot').classList.remove('on');};
-$('shotSave').onclick=()=>{if(!shotBlob)return;const a=document.createElement('a');a.href=shotUrl;a.download=fname();document.body.appendChild(a);a.click();a.remove();};
+$('shotSave').onclick=()=>{if(!shotBlob)return;const a=document.createElement('a');a.href=shotUrl;a.download=fname();document.body.appendChild(a);a.click();a.remove();
+  $('shotNote').textContent='저장했어요 → 갤러리의 Download(다운로드) 앨범, 또는 내 파일 › 다운로드 폴더를 확인하세요.'+inAppTip();};
+function inAppTip(){return /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(navigator.userAgent)?' 지금은 앱 안 브라우저라 저장이 막힐 수 있어요. 오른쪽 위 메뉴에서 "다른 브라우저로 열기"(Chrome·삼성 인터넷)를 눌러 주세요.':'';}
+$('bShot').addEventListener('click',()=>{const t=inAppTip();if(t)$('shotNote').textContent=t.trim();});
 $('shotShare').onclick=async()=>{if(!shotBlob)return;try{await navigator.share({files:[new File([shotBlob],fname(),{type:'image/png'})],title:'H-클라드니'});}catch(e){}};
 // 가루 양 +/-
 function setAmount(n){n=Math.max(1000,Math.min(60000,Math.round(n/1000)*1000));$('count').value=n;$('count').dispatchEvent(new Event('input'));}
