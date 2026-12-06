@@ -103,9 +103,9 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
         <div id="meter"><i id="mi"></i></div>
       </div>
       <div class="hudbtns">
-        <button class="iconbtn" id="bLess" title="가루 줄이기">−</button>
+        <button class="iconbtn" id="bLess" title="재료 줄이기">−</button>
         <span class="iconbtn cnt" id="cntLbl">12k</span>
-        <button class="iconbtn" id="bMore" title="가루 늘리기">＋</button>
+        <button class="iconbtn" id="bMore" title="재료 늘리기">＋</button>
         <button class="iconbtn" id="bScatter" title="흩뿌리기">↺</button>
         <button class="iconbtn" id="bShot" title="캡처 저장">캡처</button>
         <button class="iconbtn" id="bHide" title="UI 숨기기">◐</button>
@@ -125,7 +125,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
   <div id="panel">
     <div class="tabs">
       <button data-tab="snd" class="on">소리</button>
-      <button data-tab="pw">가루</button>
+      <button data-tab="pw">재료</button>
       <button data-tab="pl">판</button>
       <button data-tab="sim">진동</button>
       <button class="fold" id="bFold">▾</button>
@@ -154,17 +154,17 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
         <p class="note">매 프레임 FFT에서 가장 강한 주파수(피크)를 찾고, 최저~최고 범위를 로그 스케일로 나눠 모드 (n, m)에 대응시킵니다. 안정화 값이 클수록 같은 음이 몇 프레임 유지돼야 패턴이 바뀝니다. 마이크는 https 주소에서만 켜집니다.</p>
       </div>
 
-      <!-- 가루 -->
+      <!-- 재료 -->
       <div class="pane" id="p-pw">
         <div class="row" style="justify-content:space-between;margin-bottom:0">
-          <h4 style="margin:2px 0">1. 가루 종류 (고르면 그 가루의 기본 색·질감으로 바뀝니다)</h4>
-          <button class="btn" id="bPowReset">가루 초기화</button>
+          <h4 style="margin:2px 0">1. 재료 종류 (고르면 그 재료의 기본 색·질감으로 바뀝니다)</h4>
+          <button class="btn" id="bPowReset">재료 초기화</button>
         </div>
         <div class="pows" id="pows"></div>
         <div class="row" style="margin-top:8px"><label class="toggle"><input type="checkbox" id="shadow" checked> 그림자</label></div>
         <h4>2. 색 고르기</h4>
         <div class="row">
-          <button class="btn" id="bNatural">가루 기본색</button>
+          <button class="btn" id="bNatural">재료 기본색</button>
           <button class="btn" data-pre="warm">따뜻한 혼합</button>
           <button class="btn" data-pre="cool">차가운 혼합</button>
           <button class="btn" data-pre="rainbow">무지개</button>
@@ -219,7 +219,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
           <select id="manual"></select>
           <button class="btn" id="bManual">진동시키기</button>
         </div>
-        <p class="note">원형 판은 자유 경계 원판의 고유 모드(베셀 함수 J_n의 도함수 영점 k)를, 사각식은 고전 클라드니 공식을 씁니다. 입자는 진폭 |u|가 큰 곳에서 크게 튀고 기울기를 따라 마디선(u=0)으로 모입니다. 소리가 멈추면 가루도 멈춥니다.</p>
+        <p class="note">원형 판은 자유 경계 원판의 고유 모드(베셀 함수 J_n의 도함수 영점 k)를, 사각식은 고전 클라드니 공식을 씁니다. 입자는 진폭 |u|가 큰 곳에서 크게 튀고 기울기를 따라 마디선(u=0)으로 모입니다. 소리가 멈추면 재료도 멈춥니다.</p>
       </div>
     </div>
   </div>
