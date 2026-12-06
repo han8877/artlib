@@ -7,6 +7,12 @@
 <title>H-클라드니</title>
 <meta name="description" content="소리를 들려주면 판 위 재료가 클라드니 무늬로 모입니다. 소금·파스텔·목탄 등 재료 17종, 한지·미술용지 판.">
 <meta name="apple-mobile-web-app-title" content="H-클라드니">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="application-name" content="H-클라드니">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="H-클라드니">
@@ -154,6 +160,10 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
           <button class="btn" id="bTone">〰 톤</button>
           <button class="btn" id="bStop">■ 정지</button>
           <input type="file" id="file" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>
+        </div>
+        <div class="row" id="installRow" hidden>
+          <button class="btn" id="bInstall">📲 홈 화면에 추가</button>
+          <span class="note" id="installNote" style="margin:0"></span>
         </div>
         <audio id="aud" controls playsinline hidden></audio>
         <div id="toneBox" hidden>
@@ -986,6 +996,19 @@ $('bManual').onclick=()=>{applyManual(+$('manual').value);manualEnergy=.9;manual
 
 /* ---------------- 시작 ---------------- */
 window.addEventListener('resize',()=>requestAnimationFrame(resize));
+// 홈 화면 앱(PWA)
+if('serviceWorker' in navigator&&isSecureContext)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let installEvt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(!standalone){$('installRow').hidden=false;$('installNote').textContent='';}});
+window.addEventListener('appinstalled',()=>{$('installRow').hidden=true;});
+$('bInstall').onclick=async()=>{
+  if(installEvt){installEvt.prompt();const r=await installEvt.userChoice.catch(()=>null);installEvt=null;if(r&&r.outcome==='accepted')$('installRow').hidden=true;return;}
+  $('installNote').textContent=/iPhone|iPad|iPod/.test(navigator.userAgent)
+    ?'Safari 아래쪽 공유 버튼(□↑) → "홈 화면에 추가"를 누르세요.'
+    :'브라우저 메뉴(⋮) → "홈 화면에 추가" 또는 "앱 설치"를 누르세요.';
+};
+if(!standalone&&isMobile){$('installRow').hidden=false;}
 renderRecent();syncMats();fillManual();
 selectPowder('salt');
 $('count').value=S.count; $('count').dispatchEvent(new Event('input'));
