@@ -4,7 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#000000">
-<title>사이매틱스 · 클라드니 판</title>
+<title>H-클라드니</title>
+<meta name="description" content="소리를 들려주면 판 위 재료가 클라드니 무늬로 모입니다. 소금·파스텔·목탄 등 재료 17종, 한지·미술용지 판.">
+<meta name="apple-mobile-web-app-title" content="H-클라드니">
+<meta name="application-name" content="H-클라드니">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="H-클라드니">
+<meta property="og:title" content="H-클라드니">
+<meta property="og:description" content="소리로 그리는 클라드니 무늬. 재료 17종 · 한지·미술용지 판.">
+<meta property="og:url" content="https://han8877.github.io/artlib/cymatics/">
+<meta property="og:image" content="https://han8877.github.io/artlib/cymatics/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="H-클라드니">
+<meta name="twitter:image" content="https://han8877.github.io/artlib/cymatics/og.png">
 <style>
 :root{
   --bg:#000; --panel:rgba(16,16,18,.94); --line:#2a2a2e; --line2:#3a3a40;
@@ -850,13 +865,13 @@ function makeShot(ratio){
     const f=new File([b],fname(),{type:'image/png'});
     $('shotShare').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));},'image/png');
 }
-const fname=()=>'cymatics-'+shotRatio.replace(':','x')+'-'+Date.now()+'.png';
+const fname=()=>'H-chladni-'+shotRatio.replace(':','x')+'-'+Date.now()+'.png';
 $('bShot').onclick=()=>{$('shot').classList.add('on');makeShot(shotRatio);};
 document.querySelectorAll('#shot [data-r]').forEach(b=>b.onclick=()=>makeShot(b.dataset.r));
 $('shotClose').onclick=()=>$('shot').classList.remove('on');
 $('shot').onclick=e=>{if(e.target.id==='shot')$('shot').classList.remove('on');};
 $('shotSave').onclick=()=>{if(!shotBlob)return;const a=document.createElement('a');a.href=shotUrl;a.download=fname();document.body.appendChild(a);a.click();a.remove();};
-$('shotShare').onclick=async()=>{if(!shotBlob)return;try{await navigator.share({files:[new File([shotBlob],fname(),{type:'image/png'})],title:'사이매틱스'});}catch(e){}};
+$('shotShare').onclick=async()=>{if(!shotBlob)return;try{await navigator.share({files:[new File([shotBlob],fname(),{type:'image/png'})],title:'H-클라드니'});}catch(e){}};
 // 가루 양 +/-
 function setAmount(n){n=Math.max(1000,Math.min(60000,Math.round(n/1000)*1000));$('count').value=n;$('count').dispatchEvent(new Event('input'));}
 $('bMore').onclick=()=>setAmount(N*1.25+500);
