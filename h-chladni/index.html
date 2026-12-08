@@ -32,12 +32,14 @@
   --text:#eee; --dim:#9a9aa2; --faint:#66666e; --accent:#f2c14e;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:hidden;
   font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
   font-size:13px;-webkit-font-smoothing:antialiased;touch-action:manipulation}
 #app{position:fixed;inset:0;display:flex;flex-direction:column}
 #stage{position:relative;flex:1;min-height:0}
-#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#cv.moving{cursor:grab;outline:2px dashed rgba(242,193,78,.6);outline-offset:-6px}
 #hud{position:absolute;top:calc(8px + env(safe-area-inset-top));left:10px;right:10px;display:flex;
   justify-content:space-between;align-items:flex-start;pointer-events:none;gap:8px}
 #readout{font:500 12px/1.45 ui-monospace,"SF Mono",Menlo,monospace;color:#ddd;
@@ -220,6 +222,29 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
         <h4>판 개수 (같은 무늬가 모든 판에 똑같이 나타납니다)</h4>
         <div class="row" id="platesRow">
           <button class="btn on" data-pl="1">1</button><button class="btn" data-pl="2">2</button><button class="btn" data-pl="3">3</button><button class="btn" data-pl="4">4</button>
+        </div>
+        <h4>그림 넣기 (내 그림 위에 재료가 얹힙니다)</h4>
+        <div class="row">
+          <button class="btn" id="bImg">🖼 이미지 올리기</button>
+          <button class="btn" id="bImgDel" hidden>이미지 빼기</button>
+          <input type="file" id="imgFile" accept="image/*" hidden>
+        </div>
+        <div id="imgCtl" hidden>
+          <div class="row">
+            <button class="btn" id="bImgMove">✋ 손으로 옮기기</button>
+            <button class="btn" id="bImgReset">이미지 설정 초기화</button>
+          </div>
+          <label class="ctl">크기<input type="range" id="imgScale" min="10" max="400" value="100"><output id="imgScaleo"></output></label>
+          <label class="ctl">회전<input type="range" id="imgRot" min="-180" max="180" value="0"><output id="imgRoto"></output></label>
+          <label class="ctl">진하기<input type="range" id="imgAlpha" min="5" max="100" value="100"><output id="imgAlphao"></output></label>
+          <div class="row">
+            <select id="imgBlend">
+              <option value="auto">자동 (밝은 판은 스며들게, 어두운 판은 그대로)</option>
+              <option value="multiply">종이에 스며든 느낌 (판 질감이 비침)</option>
+              <option value="normal">그대로 올리기</option>
+            </select>
+          </div>
+          <p class="note">'손으로 옮기기'를 켜면 판을 끌어서 위치를, 두 손가락으로 크기·회전을 바꿀 수 있어요(PC는 마우스 휠로 크기). 판이 여러 개면 모든 판에 같은 그림이 들어갑니다.</p>
         </div>
         <h4>판 색</h4>
         <div class="row">
@@ -602,6 +627,10 @@ function buildBackground(){
     if(S.rim){ b.save();b.shadowColor='rgba(0,0,0,.9)';b.shadowBlur=R*.08;b.shadowOffsetY=R*.03;
       path();b.fillStyle='#111';b.fill();b.restore(); }
     b.save();path();b.clip();b.drawImage(texCanvas,X-R,Y-R,2*R,2*R);
+    if(IMG.el){ b.save(); const iw=IMG.el.width,ih=IMG.el.height,c=2*R/Math.min(iw,ih)*IMG.scale;
+      b.globalAlpha=IMG.alpha; b.globalCompositeOperation=imgBlendMode();
+      b.translate(X+IMG.x*R,Y+IMG.y*R); b.rotate(IMG.rot*Math.PI/180);
+      b.imageSmoothingQuality='high'; b.drawImage(IMG.el,-iw*c/2,-ih*c/2,iw*c,ih*c); b.restore(); }
     if(S.rim){ const cx0=X+(POLY?POLY.c[0]*R:0),cy0=Y+(POLY?POLY.c[1]*R:0),rr=POLY?POLY.f*R:R;
       const g=b.createRadialGradient(cx0,cy0,rr*.75,cx0,cy0,rr);
       g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(0,0,0,.28)');b.fillStyle=g;b.fillRect(X-R,Y-R,2*R,2*R);}
@@ -614,6 +643,14 @@ function buildBackground(){
   bgBuf=new Uint32Array(bgCtx.getImageData(0,0,W,H).data.buffer.slice(0));
   trailBuf=null;
 }
+/* ---------------- 그림 넣기 ---------------- */
+const IMG={el:null,scale:1,x:0,y:0,rot:0,alpha:1,blend:'auto'};
+function imgBlendMode(){
+  if(IMG.blend==='multiply')return 'multiply'; if(IMG.blend==='normal')return 'source-over';
+  const [r,g,b]=hexRgb(S.plateColor); return (r*.3+g*.59+b*.11)>110?'multiply':'source-over';
+}
+let bgPending=false;
+function scheduleBg(){if(bgPending)return;bgPending=true;requestAnimationFrame(()=>{bgPending=false;buildBackground();});}
 function rebuildBgAsync(){ $('busy').style.opacity=1; setTimeout(()=>{texKey='';buildBackground();$('busy').style.opacity=0;},30); }
 
 /* ---------------- 베셀 함수 & 모드 ---------------- */
@@ -940,6 +977,51 @@ $('shotShare').onclick=async()=>{if(!shotBlob)return;try{await navigator.share({
 function setAmount(n){n=Math.max(1000,Math.min(60000,Math.round(n/1000)*1000));$('count').value=n;$('count').dispatchEvent(new Event('input'));}
 $('bMore').onclick=()=>setAmount(N*1.25+500);
 $('bLess').onclick=()=>setAmount(N*.8-500);
+// 그림 넣기: 올리기·빼기·크기·회전·진하기·표시 방식·초기화·손으로 옮기기
+$('bImg').onclick=()=>$('imgFile').click();
+$('imgFile').onchange=e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f)return;
+  const url=URL.createObjectURL(f), im=new Image();
+  im.onload=()=>{ // 큰 사진은 긴 변 2048px로 줄여서 사용
+    const k=Math.min(1,2048/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.naturalWidth*k)); c.height=Math.max(1,Math.round(im.naturalHeight*k));
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(url);
+    IMG.el=c; resetImg(); $('imgCtl').hidden=false; $('bImgDel').hidden=false; setMoving(true); hideHint();
+  };
+  im.onerror=()=>{URL.revokeObjectURL(url);$('bImg').textContent='🖼 이 파일은 열 수 없어요';setTimeout(()=>$('bImg').textContent='🖼 이미지 올리기',2500);};
+  im.src=url;
+};
+$('bImgDel').onclick=()=>{IMG.el=null;$('imgCtl').hidden=true;$('bImgDel').hidden=true;setMoving(false);buildBackground();};
+function syncImgCtl(){
+  $('imgScale').value=Math.round(IMG.scale*100);$('imgScaleo').textContent=Math.round(IMG.scale*100)+'%';
+  let r=((IMG.rot+180)%360+360)%360-180; IMG.rot=r; $('imgRot').value=Math.round(r);$('imgRoto').textContent=Math.round(r)+'°';
+  $('imgAlpha').value=Math.round(IMG.alpha*100);$('imgAlphao').textContent=Math.round(IMG.alpha*100)+'%';
+  $('imgBlend').value=IMG.blend;
+}
+function resetImg(){Object.assign(IMG,{scale:1,x:0,y:0,rot:0,alpha:1,blend:'auto'});syncImgCtl();buildBackground();}
+$('bImgReset').onclick=resetImg;
+$('imgScale').oninput=e=>{IMG.scale=e.target.value/100;syncImgCtl();scheduleBg();};
+$('imgRot').oninput=e=>{IMG.rot=+e.target.value;syncImgCtl();scheduleBg();};
+$('imgAlpha').oninput=e=>{IMG.alpha=e.target.value/100;syncImgCtl();scheduleBg();};
+$('imgBlend').onchange=e=>{IMG.blend=e.target.value;buildBackground();};
+let moving=false;
+function setMoving(on){moving=on&&!!IMG.el;$('bImgMove').classList.toggle('on',moving);cv.classList.toggle('moving',moving);
+  $('bImgMove').textContent=moving?'✋ 옮기는 중 (끝내려면 누르기)':'✋ 손으로 옮기기';}
+$('bImgMove').onclick=()=>setMoving(!moving);
+const ptrs=new Map(); let gest=null;
+function gestState(){const p=[...ptrs.values()];if(p.length<2)return null;
+  return {d:Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y),a:Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x),cx:(p[0].x+p[1].x)/2,cy:(p[0].y+p[1].y)/2};}
+cv.addEventListener('pointerdown',e=>{if(!moving)return;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});gest=gestState();});
+cv.addEventListener('pointermove',e=>{if(!moving||!ptrs.has(e.pointerId))return;
+  const prev=ptrs.get(e.pointerId), cur={x:e.clientX,y:e.clientY};
+  if(ptrs.size===1){IMG.x+=(cur.x-prev.x)*SC/R;IMG.y+=(cur.y-prev.y)*SC/R;ptrs.set(e.pointerId,cur);}
+  else{ptrs.set(e.pointerId,cur);const g=gestState();if(gest&&g){
+    IMG.scale=Math.max(.1,Math.min(4,IMG.scale*g.d/Math.max(1,gest.d)));IMG.rot+=(g.a-gest.a)*180/Math.PI;
+    IMG.x+=(g.cx-gest.cx)*SC/R;IMG.y+=(g.cy-gest.cy)*SC/R;}gest=g;}
+  syncImgCtl();scheduleBg();});
+const ptrEnd=e=>{ptrs.delete(e.pointerId);gest=gestState();};
+cv.addEventListener('pointerup',ptrEnd);cv.addEventListener('pointercancel',ptrEnd);
+cv.addEventListener('wheel',e=>{if(!moving)return;e.preventDefault();IMG.scale=Math.max(.1,Math.min(4,IMG.scale*Math.exp(-e.deltaY*.0015)));syncImgCtl();scheduleBg();},{passive:false});
 
 function bindRange(id,fmt,apply){const el=$(id),o=$(id+'o');const f=()=>{const v=+el.value;if(o)o.textContent=fmt(v);apply(v);};el.addEventListener('input',f);f();}
 bindRange('sens',v=>v/100+'×',v=>S.sens=v/100);
@@ -1075,6 +1157,7 @@ resize();
 setTargetMode(modeList()[4],null,0); fieldCur.set(fieldTgt);
 window.__cym={S,applyManual,setEnergy:v=>manualEnergy=v,modeList,
   setMaterial:(id)=>{S.material=id;S.plateColor=MATMAP[id].col;texKey='';buildBackground();},
+  loadImg:(c)=>{IMG.el=c;resetImg();$('imgCtl').hidden=false;$('bImgDel').hidden=false;},IMG,scheduleBg,
   setShape:(sh,n,pl)=>{S.shape=sh;if(n)S.sides=n;$('shape').value=sh;if(pl){S.plates=pl;layoutPlates();}shapeChanged();},
   preset:(n)=>document.querySelector(`[data-pre=${n}]`).click(),selectPowder,pickColor};
 requestAnimationFrame(loop);
