@@ -188,7 +188,10 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
           <button class="btn" id="bPowReset">재료 초기화</button>
         </div>
         <div class="pows" id="pows"></div>
-        <div class="row" style="margin-top:8px"><label class="toggle"><input type="checkbox" id="shadow" checked> 그림자</label></div>
+        <div class="row" style="margin-top:8px"><label class="toggle"><input type="checkbox" id="shadow" checked> 그림자</label>
+          <select id="halo" title="그림 위에서 재료가 잘 보이게 테두리">
+            <option value="auto">테두리: 그림 있을 때 자동</option><option value="on">테두리: 항상</option><option value="off">테두리: 끔</option>
+          </select></div>
         <h4>2. 색 고르기</h4>
         <div class="row">
           <button class="btn" id="bNatural">재료 기본색</button>
@@ -224,6 +227,11 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
           <button class="btn on" data-pl="1">1</button><button class="btn" data-pl="2">2</button><button class="btn" data-pl="3">3</button><button class="btn" data-pl="4">4</button>
         </div>
         <h4>그림 넣기 (내 그림 위에 재료가 얹힙니다)</h4>
+        <div id="imgTarget" hidden>
+          <div class="row"><label class="toggle"><input type="checkbox" id="imgSame" checked> 모든 판에 같은 그림</label></div>
+          <div class="row" id="imgPlates" hidden><span class="note" style="margin:0">그림 넣을 판</span>
+            <button class="btn on" data-ip="0">1</button><button class="btn" data-ip="1">2</button><button class="btn" data-ip="2">3</button><button class="btn" data-ip="3">4</button></div>
+        </div>
         <div class="row">
           <button class="btn" id="bImg">🖼 이미지 올리기</button>
           <button class="btn" id="bImgDel" hidden>이미지 빼기</button>
@@ -244,7 +252,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
               <option value="normal">그대로 올리기</option>
             </select>
           </div>
-          <p class="note">'손으로 옮기기'를 켜면 판을 끌어서 위치를, 두 손가락으로 크기·회전을 바꿀 수 있어요(PC는 마우스 휠로 크기). 판이 여러 개면 모든 판에 같은 그림이 들어갑니다.</p>
+          <p class="note">'손으로 옮기기'를 켜면 판을 끌어서 위치를, 두 손가락으로 크기·회전을 바꿀 수 있어요(PC는 마우스 휠로 크기). 판이 여러 개면 '모든 판에 같은 그림'을 끄고 판마다 다른 그림을 넣을 수 있어요. 옮기기 중에 판을 누르면 그 판이 선택됩니다.</p>
         </div>
         <h4>판 색</h4>
         <div class="row">
@@ -332,7 +340,7 @@ const POWDERS={
 const S={
   colors:['525'], customColor:null, mix:false,
   powder:'salt', count:isMobile?10000:14000, psize:1.3, palpha:.92, pjit:.10, shadow:true,
-  shape:'circle', sides:6, plates:1, formula:'bessel', rim:true,
+  halo:'auto', shape:'circle', sides:6, plates:1, formula:'bessel', rim:true,
   material:'matte', plateColor:'#0b0b0c',
   sens:1.4, fmin:80, fmax:2400, hold:10, kmax:26, shake:1, pull:1, blend:.14, mix2:true,
 };
@@ -627,8 +635,9 @@ function buildBackground(){
     if(S.rim){ b.save();b.shadowColor='rgba(0,0,0,.9)';b.shadowBlur=R*.08;b.shadowOffsetY=R*.03;
       path();b.fillStyle='#111';b.fill();b.restore(); }
     b.save();path();b.clip();b.drawImage(texCanvas,X-R,Y-R,2*R,2*R);
-    if(IMG.el){ b.save(); const iw=IMG.el.width,ih=IMG.el.height,c=2*R/Math.min(iw,ih)*IMG.scale;
-      b.globalAlpha=IMG.alpha; b.globalCompositeOperation=imgBlendMode();
+    const IM=imgFor(PL.indexOf(P));
+    if(IM.el){ const IMG=IM; b.save(); const iw=IMG.el.width,ih=IMG.el.height,c=2*R/Math.min(iw,ih)*IMG.scale;
+      b.globalAlpha=IMG.alpha; b.globalCompositeOperation=imgBlendMode(IMG);
       b.translate(X+IMG.x*R,Y+IMG.y*R); b.rotate(IMG.rot*Math.PI/180);
       b.imageSmoothingQuality='high'; b.drawImage(IMG.el,-iw*c/2,-ih*c/2,iw*c,ih*c); b.restore(); }
     if(S.rim){ const cx0=X+(POLY?POLY.c[0]*R:0),cy0=Y+(POLY?POLY.c[1]*R:0),rr=POLY?POLY.f*R:R;
@@ -644,8 +653,12 @@ function buildBackground(){
   trailBuf=null;
 }
 /* ---------------- 그림 넣기 ---------------- */
-const IMG={el:null,scale:1,x:0,y:0,rot:0,alpha:1,blend:'auto'};
-function imgBlendMode(){
+const newImg=()=>({el:null,scale:1,x:0,y:0,rot:0,alpha:1,blend:'auto'});
+const IMGS=[newImg(),newImg(),newImg(),newImg()];
+let imgSame=true, imgSel=0, IMG=IMGS[0];
+function imgFor(pi){return IMGS[imgSame?0:pi];}
+function anyImg(){return imgSame?!!IMGS[0].el:IMGS.slice(0,S.plates).some(o=>o.el);}
+function imgBlendMode(IMG){
   if(IMG.blend==='multiply')return 'multiply'; if(IMG.blend==='normal')return 'source-over';
   const [r,g,b]=hexRgb(S.plateColor); return (r*.3+g*.59+b*.11)>110?'multiply':'source-over';
 }
@@ -872,7 +885,7 @@ function render(){
   if(g.trail){ if(!trailBuf)trailBuf=bgBuf.slice(0); buf.set(trailBuf); } else buf.set(bgBuf);
   const base=S.psize*g.size*SC*1.25, alpha=S.palpha*g.alpha, shape=g.shape;
   const shA=S.shadow?.32*g.shadow:0, sparkle=g.sparkle||0, metal=g.metal||0, pearl=g.pearl; tick++;
-  const t=tick*.05, laying=g.trail&&energy>.05;
+  const t=tick*.05, laying=g.trail&&energy>.05, halo=S.halo==='on'||(S.halo==='auto'&&anyImg());
   const np=PL.length;
   for(let i=0;i<N;i++){
     const ox=px[i]*R, oy=py[i]*R, kk=pk[i];
@@ -884,6 +897,7 @@ function render(){
     for(let pi=0;pi<np;pi++){const sx=(PL[pi].x+ox)|0, sy=(PL[pi].y+oy)|0;
     if(laying&&Math.random()<.25){const q=sy*W+sx;if(sx>=0&&sx<W&&sy>=0&&sy<H){const p=trailBuf[q],T=g.trail,br=p&255,bg=(p>>8)&255,bb=(p>>16)&255;
       trailBuf[q]=0xff000000|((bb+(pb[i]-bb)*T)<<16)|((bg+(pg[i]-bg)*T)<<8)|((br+(pr[i]-br)*T)|0);}}
+    if(halo&&shape!=='oval'&&shape!=='spike'){const lt=(r*.3+gg*.59+b*.11)<120;blit(sx,sy,s+2,lt?255:0,lt?255:0,lt?255:0,.5);}
     if(shape==='sq'){ if(shA>0)blit(sx+1,sy+1,s,0,0,0,shA); blit(sx,sy,s,r,gg,b,a); }
     else if(shape==='crystal'){ if(shA>0)blit(sx+1,sy+1,s,0,0,0,shA); blitRect(sx-(s>>1),sy-(s>>1),s,s,r,gg,b,a);
       if(s>=2)blitRect(sx-(s>>1),sy-(s>>1),1,1,255,255,255,.55); }
@@ -897,6 +911,7 @@ function render(){
     else { // oval / spike: 방향 있는 알갱이
       const L=shape==='oval'?Math.max(2,Math.round(s*1.7)):Math.max(2,Math.round(s*2.2)), th=shape==='oval'?Math.max(1,Math.round(s*.85)):1;
       const an=kk*Math.PI*2, dx=Math.cos(an), dy=Math.sin(an);
+      if(halo){const lt=(r*.3+gg*.59+b*.11)<120,hc=lt?255:0;for(let j=0;j<L;j++){const fx=sx+(j-L/2)*dx|0, fy=sy+(j-L/2)*dy|0;blitRect(fx-(th>>1)-1,fy-(th>>1)-1,th+2,th+2,hc,hc,hc,.4);}}
       for(let j=0;j<L;j++){const fx=sx+(j-L/2)*dx|0, fy=sy+(j-L/2)*dy|0;
         if(shA>0)blitRect(fx-(th>>1)+1,fy-(th>>1)+1,th,th,0,0,0,shA*.6); blitRect(fx-(th>>1),fy-(th>>1),th,th,r,gg,b,a);}
       if(shape==='oval')blitRect(sx-(th>>1),sy-(th>>1),1,1,255,255,240,.35); }
@@ -986,19 +1001,31 @@ $('imgFile').onchange=e=>{
     const k=Math.min(1,2048/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement('canvas');
     c.width=Math.max(1,Math.round(im.naturalWidth*k)); c.height=Math.max(1,Math.round(im.naturalHeight*k));
     c.getContext('2d').drawImage(im,0,0,c.width,c.height); URL.revokeObjectURL(url);
-    IMG.el=c; resetImg(); $('imgCtl').hidden=false; $('bImgDel').hidden=false; setMoving(true); hideHint();
+    IMG.el=c; resetImg(); syncImgUI(); setMoving(true); hideHint();
   };
   im.onerror=()=>{URL.revokeObjectURL(url);$('bImg').textContent='🖼 이 파일은 열 수 없어요';setTimeout(()=>$('bImg').textContent='🖼 이미지 올리기',2500);};
   im.src=url;
 };
-$('bImgDel').onclick=()=>{IMG.el=null;$('imgCtl').hidden=true;$('bImgDel').hidden=true;setMoving(false);buildBackground();};
+$('bImgDel').onclick=()=>{IMG.el=null;syncImgUI();setMoving(false);buildBackground();};
+function selectImgPlate(i){imgSel=i;IMG=IMGS[imgSame?0:i];
+  document.querySelectorAll('[data-ip]').forEach(b=>b.classList.toggle('on',+b.dataset.ip===i));syncImgUI();}
+function syncImgUI(){
+  const multi=S.plates>1; $('imgTarget').hidden=!multi; $('imgPlates').hidden=!multi||imgSame;
+  document.querySelectorAll('[data-ip]').forEach(b=>b.hidden=+b.dataset.ip>=S.plates);
+  if(imgSel>=S.plates)imgSel=0; IMG=IMGS[imgSame?0:imgSel];
+  $('imgCtl').hidden=!IMG.el; $('bImgDel').hidden=!IMG.el;
+  $('bImg').textContent=IMG.el?'🖼 이미지 바꾸기':'🖼 이미지 올리기';
+  if(IMG.el)syncImgCtl(); if(!IMG.el&&moving)setMoving(false);
+}
+$('imgSame').onchange=e=>{imgSame=e.target.checked;selectImgPlate(imgSel);buildBackground();};
+document.querySelectorAll('[data-ip]').forEach(b=>b.onclick=()=>selectImgPlate(+b.dataset.ip));
 function syncImgCtl(){
   $('imgScale').value=Math.round(IMG.scale*100);$('imgScaleo').textContent=Math.round(IMG.scale*100)+'%';
   let r=((IMG.rot+180)%360+360)%360-180; IMG.rot=r; $('imgRot').value=Math.round(r);$('imgRoto').textContent=Math.round(r)+'°';
   $('imgAlpha').value=Math.round(IMG.alpha*100);$('imgAlphao').textContent=Math.round(IMG.alpha*100)+'%';
   $('imgBlend').value=IMG.blend;
 }
-function resetImg(){Object.assign(IMG,{scale:1,x:0,y:0,rot:0,alpha:1,blend:'auto'});syncImgCtl();buildBackground();}
+function resetImg(){const el=IMG.el;Object.assign(IMG,newImg(),{el});syncImgCtl();buildBackground();}
 $('bImgReset').onclick=resetImg;
 $('imgScale').oninput=e=>{IMG.scale=e.target.value/100;syncImgCtl();scheduleBg();};
 $('imgRot').oninput=e=>{IMG.rot=+e.target.value;syncImgCtl();scheduleBg();};
@@ -1011,7 +1038,10 @@ $('bImgMove').onclick=()=>setMoving(!moving);
 const ptrs=new Map(); let gest=null;
 function gestState(){const p=[...ptrs.values()];if(p.length<2)return null;
   return {d:Math.hypot(p[1].x-p[0].x,p[1].y-p[0].y),a:Math.atan2(p[1].y-p[0].y,p[1].x-p[0].x),cx:(p[0].x+p[1].x)/2,cy:(p[0].y+p[1].y)/2};}
-cv.addEventListener('pointerdown',e=>{if(!moving)return;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});gest=gestState();});
+function plateAt(e){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*SC,y=(e.clientY-r.top)*SC;
+  let bi=0,bd=1e18;PL.forEach((p,i)=>{const d=(p.x-x)**2+(p.y-y)**2;if(d<bd){bd=d;bi=i;}});return bi;}
+cv.addEventListener('pointerdown',e=>{if(!moving)return;
+  if(!imgSame&&ptrs.size===0){const i=plateAt(e);if(i!==imgSel){selectImgPlate(i);if(!IMG.el){setMoving(false);return;}}}cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});gest=gestState();});
 cv.addEventListener('pointermove',e=>{if(!moving||!ptrs.has(e.pointerId))return;
   const prev=ptrs.get(e.pointerId), cur={x:e.clientX,y:e.clientY};
   if(ptrs.size===1){IMG.x+=(cur.x-prev.x)*SC/R;IMG.y+=(cur.y-prev.y)*SC/R;ptrs.set(e.pointerId,cur);}
@@ -1040,6 +1070,7 @@ bindRange('pull',v=>v+'%',v=>S.pull=v/100);
 bindRange('blend',v=>v,v=>S.blend=v/100);
 $('mixMode').onchange=e=>S.mix2=e.target.checked;
 $('shadow').onchange=e=>S.shadow=e.target.checked;
+$('halo').onchange=e=>S.halo=e.target.value;
 $('rim').onchange=e=>{S.rim=e.target.checked;buildBackground();};
 function shapeChanged(){
   buildPoly(); $('formula').disabled=S.shape!=='circle'; $('sidesCtl').hidden=S.shape!=='poly';
@@ -1050,7 +1081,7 @@ $('shape').onchange=e=>{S.shape=e.target.value;shapeChanged();};
 let sidesTimer=0;
 bindRange('sides',v=>v+'각',v=>{S.sides=v;if(S.shape==='poly'){clearTimeout(sidesTimer);sidesTimer=setTimeout(shapeChanged,60);}});
 document.querySelectorAll('[data-pl]').forEach(b=>b.onclick=()=>{S.plates=+b.dataset.pl;
-  document.querySelectorAll('[data-pl]').forEach(x=>x.classList.toggle('on',x===b));layoutPlates();});
+  document.querySelectorAll('[data-pl]').forEach(x=>x.classList.toggle('on',x===b));layoutPlates();syncImgUI();});
 $('formula').onchange=e=>{S.formula=e.target.value;fillManual();wantKey='';curIdx=-1;applyManual(0);};
 
 // 가루 종류
@@ -1157,7 +1188,7 @@ resize();
 setTargetMode(modeList()[4],null,0); fieldCur.set(fieldTgt);
 window.__cym={S,applyManual,setEnergy:v=>manualEnergy=v,modeList,
   setMaterial:(id)=>{S.material=id;S.plateColor=MATMAP[id].col;texKey='';buildBackground();},
-  loadImg:(c)=>{IMG.el=c;resetImg();$('imgCtl').hidden=false;$('bImgDel').hidden=false;},IMG,scheduleBg,
+  loadImg:(c)=>{IMG.el=c;resetImg();syncImgUI();},get IMG(){return IMG;},IMGS,scheduleBg,
   setShape:(sh,n,pl)=>{S.shape=sh;if(n)S.sides=n;$('shape').value=sh;if(pl){S.plates=pl;layoutPlates();}shapeChanged();},
   preset:(n)=>document.querySelector(`[data-pre=${n}]`).click(),selectPowder,pickColor};
 requestAnimationFrame(loop);
