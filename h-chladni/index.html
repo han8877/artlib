@@ -862,6 +862,12 @@ function step(dt){
   if(energy<.004)return;
   const mob=POWDERS[S.powder].mob, gs=(G-1)/2, sh=.034*S.shake*mob*energy*dt*60, pl=.013*S.pull*Math.sqrt(mob)*Math.min(1,energy*1.5+.2)*dt*60;
   const E=POLY?POLY.e:null;
+  // 쌓임: 한 칸에 알갱이가 너무 많이 겹치면 옆으로 흘러내리게 (선이 한 줄로 가늘어지며 흐려지는 것 방지)
+  const cellPx=Math.max(1.5,S.psize*POWDERS[S.powder].size*SC*1.25*1.1), D=Math.max(48,Math.min(400,Math.round(2*R/cellPx)));
+  if(!crowd||crowd.length!==D*D)crowd=new Uint16Array(D*D); else crowd.fill(0);
+  const hd=D/2;
+  for(let i=0;i<N;i++){let cx_=((px[i]+1)*hd)|0,cy_=((py[i]+1)*hd)|0;if(cx_<0||cy_<0||cx_>=D||cy_>=D)continue;const q=cy_*D+cx_;if(crowd[q]<65535)crowd[q]++;}
+  const cap=CROWD_CAP, spread=(2/D)*.35*Math.min(1,energy*2+.3)*dt*60;
   for(let i=0;i<N;i++){
     let x=px[i],y=py[i];
     const fx=(x+1)*gs, fy=(y+1)*gs; let ix=fx|0, iy=fy|0;
@@ -873,12 +879,14 @@ function step(dt){
     const amp=A*.85+A*A*.15+.012;
     x+= -gx*pl*gs*.05*(.3+A) + (Math.random()-.5)*sh*amp*(.6+ps[i]*.4);
     y+= -gy*pl*gs*.05*(.3+A) + (Math.random()-.5)*sh*amp*(.6+ps[i]*.4);
+    {let cx_=((px[i]+1)*hd)|0,cy_=((py[i]+1)*hd)|0;if(cx_>=0&&cy_>=0&&cx_<D&&cy_<D){const c=crowd[cy_*D+cx_];
+      if(c>cap){const f=spread*Math.min(2.5,Math.sqrt(c/cap)-1),an=Math.random()*6.2832;x+=Math.cos(an)*f;y+=Math.sin(an)*f;}}}
     if(!E){const r2=x*x+y*y; if(r2>.985*.985){const r=Math.sqrt(r2),k=(.985-(r-.985))/r;x*=k;y*=k;}}
     else for(let k=0;k<E.length;k++){const e=E[k],o=e[0]*x+e[1]*y-(e[2]-.015);if(o>0){x-=2*o*e[0];y-=2*o*e[1];}}
     px[i]=x;py[i]=y;
   }
 }
-let tick=0;
+let tick=0, crowd=null; const CROWD_CAP=8;
 function render(){
   if(!bgBuf||bgBuf.length!==buf.length){return;}
   const g=POWDERS[S.powder];
@@ -1186,7 +1194,9 @@ $('count').value=S.count; $('count').dispatchEvent(new Event('input'));
 $('psize').value=S.psize*10; $('psize').dispatchEvent(new Event('input'));
 resize();
 setTargetMode(modeList()[4],null,0); fieldCur.set(fieldTgt);
-window.__cym={S,applyManual,setEnergy:v=>manualEnergy=v,modeList,
+window.__cym={stats:()=>{let nan=0,out=0,rim=0;const occ=new Set();for(let i=0;i<N;i++){const x=px[i],y=py[i];
+  if(!(x===x&&y===y)){nan++;continue;} if(!insidePlate(x,y,0))out++; if(x*x+y*y>.93*.93)rim++; occ.add(((x+1)*150|0)*400+((y+1)*150|0));}
+  return {N,nan,out,rim:+(rim/N).toFixed(3),cells:occ.size};},S,applyManual,setEnergy:v=>manualEnergy=v,modeList,
   setMaterial:(id)=>{S.material=id;S.plateColor=MATMAP[id].col;texKey='';buildBackground();},
   loadImg:(c)=>{IMG.el=c;resetImg();syncImgUI();},get IMG(){return IMG;},IMGS,scheduleBg,
   setShape:(sh,n,pl)=>{S.shape=sh;if(n)S.sides=n;$('shape').value=sh;if(pl){S.plates=pl;layoutPlates();}shapeChanged();},
