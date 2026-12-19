@@ -154,6 +154,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
   <div id="shot"><div class="box">
     <div style="color:var(--dim)">캡처 비율</div>
     <div class="ratios"><button class="btn" data-r="1:1">1:1</button><button class="btn" data-r="3:4">3:4</button><button class="btn" data-r="9:16">9:16</button></div>
+    <div class="ratios"><button class="btn" data-r="A4">A4 세로</button><button class="btn" data-r="A4L">A4 가로</button></div>
     <div class="ratios"><button class="btn" data-m="all">전체</button><button class="btn" data-m="trail">흔적만</button><button class="btn" data-m="trailT">흔적만(투명)</button></div>
     <img id="shotImg" alt="캡처 미리보기">
     <div class="acts"><button class="btn" id="shotSave">다운로드 저장</button><button class="btn" id="shotShare" hidden>공유 (갤러리·카톡 등)</button><button class="btn" id="shotClose">닫기</button></div>
@@ -1012,7 +1013,7 @@ function makeShot(ratio){
     const lay=shotMode==='trailT'?(trailL||new Uint32Array(W*H)):(trailBuf||(compositeTrail(),trailBuf));
     src.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(lay.buffer.slice(0)),W,H),0,0);
   }
-  const [rw,rh]=ratio.split(':').map(Number), L=2160;
+  const a4=ratio.startsWith('A4'), [rw,rh]=ratio==='A4'?[210,297]:ratio==='A4L'?[297,210]:ratio.split(':').map(Number), L=a4?3508:2160; // A4 = 300dpi 2480×3508
   const ow=rh>=rw?Math.round(L*rw/rh):L, oh=rh>=rw?L:Math.round(L*rh/rw);
   const o=document.createElement('canvas');o.width=ow;o.height=oh;const c=o.getContext('2d');
   if(shotMode!=='trailT'){c.fillStyle='#000';c.fillRect(0,0,ow,oh);}
@@ -1022,10 +1023,17 @@ function makeShot(ratio){
   const k=Math.min(ow*.94/sw,oh*.94/sh);
   c.imageSmoothingQuality='high';
   c.drawImage(src,sx,sy,sw,sh,(ow-sw*k)/2,(oh-sh*k)/2,sw*k,sh*k);
-  o.toBlob(b=>{shotBlob=b;if(shotUrl)URL.revokeObjectURL(shotUrl);shotUrl=URL.createObjectURL(b);$('shotImg').src=shotUrl;
+  o.toBlob(async b=>{if(a4)b=await pngDpi(b,300);shotBlob=b;if(shotUrl)URL.revokeObjectURL(shotUrl);shotUrl=URL.createObjectURL(b);$('shotImg').src=shotUrl;
     const f=new File([b],fname(),{type:'image/png'});
     $('shotShare').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));},'image/png');
 }
+// PNG에 해상도(pHYs) 기록 → 인쇄 앱이 A4 실제 크기로 인식
+const CRCT=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(u){let c=0xffffffff;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return (c^0xffffffff)>>>0;}
+async function pngDpi(blob,dpi){const src=new Uint8Array(await blob.arrayBuffer()),ppm=Math.round(dpi/.0254);
+  const ch=new Uint8Array(21),dv=new DataView(ch.buffer);dv.setUint32(0,9);ch.set([112,72,89,115],4);dv.setUint32(8,ppm);dv.setUint32(12,ppm);ch[16]=1;
+  dv.setUint32(17,crc32(ch.subarray(4,17)));
+  const out=new Uint8Array(src.length+21);out.set(src.subarray(0,33));out.set(ch,33);out.set(src.subarray(33),54);return new Blob([out],{type:'image/png'});}
 const fname=()=>'H-chladni-'+(shotMode==='all'?'':shotMode==='trail'?'trail-':'trail-alpha-')+shotRatio.replace(':','x')+'-'+Date.now()+'.png';
 $('bShot').onclick=()=>{$('shot').classList.add('on');makeShot(shotRatio);};
 document.querySelectorAll('#shot [data-r]').forEach(b=>b.onclick=()=>makeShot(b.dataset.r));
