@@ -47,7 +47,17 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);overflow:h
 #readout b{color:var(--accent);font-weight:600}
 #meter{height:3px;background:#333;border-radius:2px;margin-top:5px;overflow:hidden}
 #meter i{display:block;height:100%;width:0;background:var(--accent)}
-.hudbtns{display:flex;gap:6px;pointer-events:auto}
+.hudbtns{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+#slots{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;align-items:center;gap:6px;
+  background:rgba(0,0,0,.55);border:1px solid #333;border-radius:12px;padding:6px;backdrop-filter:blur(6px);max-width:calc(100% - 16px)}
+#slotCells{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+#slotCells .slot{position:relative;width:min(40px,calc((100vw - 90px)/8));aspect-ratio:1;border-radius:7px;border:1px dashed #444;background:#111;padding:0;overflow:hidden;cursor:pointer}
+#slotCells .slot.full{border:1px solid #555}
+#slotCells .slot img{width:100%;height:100%;object-fit:cover;display:block}
+#slotCells .slot .x{position:absolute;top:0;right:0;width:16px;height:16px;line-height:15px;font-size:11px;color:#fff;background:rgba(0,0,0,.7);border-bottom-left-radius:6px;text-align:center}
+#slots.mini #slotCells{display:none}#slots.mini{padding:2px 8px}
+#slotsClose{background:none;border:0;color:#aaa;font-size:14px;padding:4px;cursor:pointer}
+#toast{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);background:rgba(0,0,0,.75);color:#eee;padding:7px 12px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
 .iconbtn{white-space:nowrap;background:rgba(0,0,0,.5);border:1px solid #333;color:#ddd;border-radius:8px;
   height:32px;min-width:32px;padding:0 9px;font-size:13px;cursor:pointer;backdrop-filter:blur(6px)}
 .iconbtn.cnt{display:inline-flex;align-items:center;font:11px ui-monospace,Menlo,monospace;min-width:40px;justify-content:center;pointer-events:none}
@@ -130,12 +140,15 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
         <span class="iconbtn cnt" id="cntLbl">12k</span>
         <button class="iconbtn" id="bMore" title="재료 늘리기">＋</button>
         <button class="iconbtn" id="bScatter" title="흩뿌리기">↺</button>
+        <button class="iconbtn" id="bKeep" title="지금 판을 임시저장 (아래 8칸)">임시저장</button>
         <button class="iconbtn" id="bShot" title="캡처 저장">캡처</button>
         <button class="iconbtn" id="bHide" title="UI 숨기기">◐</button>
       </div>
     </div>
     <div id="hint">아래 [소리]에서 음악 파일·마이크·톤을 켜 주세요</div>
     <div id="busy">판 재질 생성 중…</div>
+    <div id="slots" hidden><div id="slotCells"></div><button id="slotsClose" title="보관함 접기">▾</button></div>
+    <div id="toast"></div>
   </div>
 
   <div id="shot"><div class="box">
@@ -1204,6 +1217,94 @@ function fillManual(){const L=modeList(),sel=$('manual');sel.innerHTML='';
 function applyManual(i){const L=modeList();if(!L[i])return;curIdx=i;wantKey='';setTargetMode(L[i],null,0);}
 $('bManual').onclick=()=>{applyManual(+$('manual').value);manualEnergy=.9;manualHold=90;hideHint();
   if(!AC||source==='none'){$('rf').textContent='수동';$('rn').textContent='';}};
+
+
+/* ---------------- 임시저장 (8칸 보관함) ----------------
+   판 상태 전체(설정·재료 알갱이 위치와 색·무늬 격자·이미지·흔적)를 IndexedDB에 보관 → 앱을 껐다 켜도 남음.
+   새로 저장하면 맨 앞에 들어가고, 8칸이 차면 가장 오래된 것이 빠짐. */
+const SLOT_MAX=8; let slots=[]; // [{id,t,thumbUrl}]
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('h-chladni',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('slots',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbDo(mode,fn){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction('slots',mode),st=tx.objectStore('slots');
+  const r=fn(st);tx.oncomplete=()=>res(r&&r.result);tx.onerror=()=>rej(tx.error);});}
+function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(toast.k);toast.k=setTimeout(()=>e.style.opacity=0,1600);}
+const toBlob=(c,type,q)=>new Promise(r=>c.toBlob(r,type||'image/png',q));
+function plateBox(){const m=R*1.04,xs=PL.map(p=>p.x),ys=PL.map(p=>p.y);
+  const x=Math.max(0,Math.min(...xs)-m),y=Math.max(0,Math.min(...ys)-m);return [x,y,Math.min(W,Math.max(...xs)+m)-x,Math.min(H,Math.max(...ys)+m)-y];}
+async function keepNow(){
+  const [bx,by,bw,bh]=plateBox(), T=160, th=document.createElement('canvas');th.width=th.height=T;
+  const k=Math.min(T/bw,T/bh),tc=th.getContext('2d');tc.fillStyle='#000';tc.fillRect(0,0,T,T);
+  tc.drawImage(cv,bx,by,bw,bh,(T-bw*k)/2,(T-bh*k)/2,bw*k,bh*k);
+  let trail=null;
+  if(trailHas&&trailL){const c=document.createElement('canvas');c.width=W;c.height=H;
+    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(trailL.buffer.slice(0)),W,H),0,0);
+    const d=Math.ceil(2*R),c2=document.createElement('canvas');c2.width=c2.height=d;
+    c2.getContext('2d').drawImage(c,PL[0].x-R,PL[0].y-R,2*R,2*R,0,0,d,d);trail=await toBlob(c2);}
+  const imgs=[];for(const o of IMGS)imgs.push({blob:o.el?await toBlob(o.el):null,scale:o.scale,x:o.x,y:o.y,rot:o.rot,alpha:o.alpha,blend:o.blend});
+  const sn={id:Date.now(),t:Date.now(),thumb:await toBlob(th,'image/jpeg',.85),S:JSON.parse(JSON.stringify(S)),imgSame,imgs,
+    N,px:px.slice(0).buffer,py:py.slice(0).buffer,pr:pr.slice(0).buffer,pg:pg.slice(0).buffer,pb:pb.slice(0).buffer,ps:ps.slice(0).buffer,pk:pk.slice(0).buffer,
+    G,fieldCur:fieldCur.slice(0).buffer,fieldTgt:fieldTgt.slice(0).buffer,curMode,mode2,trail};
+  try{
+    await idbDo('readwrite',st=>st.put(sn));
+    const old=slots.slice(SLOT_MAX-1); for(const o of old)await idbDo('readwrite',st=>st.delete(o.id));
+    await loadSlotList(); $('slots').hidden=false; slotsMini(false); hideHint(); toast('임시저장했어요'+(old.length?' (가장 오래된 칸은 비웠어요)':''));
+  }catch(e){toast('저장 실패: 저장 공간이 부족할 수 있어요');}
+}
+async function loadSlotList(){
+  slots.forEach(o=>URL.revokeObjectURL(o.thumbUrl));
+  const all=(await idbDo('readonly',st=>st.getAll()))||[]; all.sort((a,b)=>b.t-a.t);
+  slots=all.slice(0,SLOT_MAX).map(o=>({id:o.id,t:o.t,thumbUrl:URL.createObjectURL(o.thumb)}));
+  renderSlots(); if($('slots').classList.contains('mini'))slotsMini(true);
+}
+function renderSlots(){
+  const box=$('slotCells');box.innerHTML='';
+  for(let i=0;i<SLOT_MAX;i++){const o=slots[i],b=document.createElement('button');b.className='slot'+(o?' full':'');
+    if(o){b.innerHTML=`<img src="${o.thumbUrl}" alt=""><span class="x" title="지우기">×</span>`;b.title='불러오기';
+      b.onclick=e=>{if(e.target.classList.contains('x')){e.stopPropagation();if(confirm('이 임시저장을 지울까요?'))idbDo('readwrite',st=>st.delete(o.id)).then(loadSlotList);}else loadSlot(o.id);};}
+    else{b.title='빈 칸 — 누르면 지금 판을 저장';b.onclick=keepNow;}
+    box.appendChild(b);}
+}
+async function blobCanvas(b){const im=await createImageBitmap(b),c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);return c;}
+async function loadSlot(id){
+  const sn=await idbDo('readonly',st=>st.get(id)); if(!sn){loadSlotList();return;}
+  Object.assign(S,sn.S);
+  // 화면 조작부 맞추기
+  const setR=(id,v)=>{const el=$(id);if(el){el.value=v;el.dispatchEvent(new Event('input'));}};
+  setR('psize',Math.round(S.psize*10));setR('palpha',Math.round(S.palpha*100));setR('pjit',Math.round(S.pjit*100));
+  setR('sens',Math.round(S.sens*100));setR('fmin',S.fmin);setR('fmax',S.fmax);setR('hold',S.hold);setR('kmax',S.kmax);
+  setR('shake',Math.round(S.shake*100));setR('pull',Math.round(S.pull*100));setR('blend',Math.round(S.blend*100));
+  setR('sides',S.sides);clearTimeout(sidesTimer);Object.assign(S,sn.S);
+  $('shadow').checked=S.shadow;$('mix').checked=S.mix;$('mixMode').checked=S.mix2;$('rim').checked=S.rim;
+  $('halo').value=S.halo;$('trailSel').value=S.trail||'auto';$('shape').value=S.shape;$('formula').value=S.formula;
+  $('formula').disabled=S.shape!=='circle';$('sidesCtl').hidden=S.shape!=='poly';
+  document.querySelectorAll('[data-pl]').forEach(x=>x.classList.toggle('on',+x.dataset.pl===S.plates));
+  for(const k in powEls)powEls[k].classList.toggle('on',k===S.powder);
+  syncChips();syncMats();$('plateCol').value=S.plateColor;
+  // 이미지
+  imgSame=sn.imgSame;$('imgSame').checked=imgSame;
+  for(let i=0;i<IMGS.length;i++){const d=sn.imgs[i]||{};Object.assign(IMGS[i],newImg(),d,{el:d.blob?await blobCanvas(d.blob):null});delete IMGS[i].blob;}
+  // 판
+  buildPoly();texKey='';clearTrail();layoutPlates();selectImgPlate(0);fillManual();
+  // 재료 알갱이
+  N=sn.N;px=new Float32Array(sn.px);py=new Float32Array(sn.py);pr=new Uint8ClampedArray(sn.pr);pg=new Uint8ClampedArray(sn.pg);pb=new Uint8ClampedArray(sn.pb);
+  ps=new Float32Array(sn.ps);pk=new Float32Array(sn.pk);
+  $('count').value=N;$('counto').textContent=(N/1000)+'k';$('cntLbl').textContent=(N/1000)+'k';
+  // 무늬 격자
+  if(sn.G===G){fieldCur.set(new Float32Array(sn.fieldCur));fieldTgt.set(new Float32Array(sn.fieldTgt));curMode=sn.curMode;mode2=sn.mode2;
+    wantKey=curMode?curMode.n+','+curMode.m+(mode2?'|'+mode2.n+','+mode2.m:''):'';}
+  else if(sn.curMode){wantKey='';setTargetMode(sn.curMode,null,0);fieldCur.set(fieldTgt);}
+  if(curMode)$('rm').textContent=`(n ${curMode.n}, m ${curMode.m})`;
+  energy=0;manualEnergy=0;
+  // 흔적
+  if(sn.trail){const tc=await blobCanvas(sn.trail),c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+    for(const p of PL)x.drawImage(tc,p.x-R,p.y-R,2*R,2*R);
+    trailL=new Uint32Array(x.getImageData(0,0,W,H).data.buffer);trailKey=trailKeyNow();trailHas=true;trailBuf=null;}
+  hideHint();toast('불러왔어요 (소리를 켜면 이 판에서 이어집니다)');
+}
+$('bKeep').onclick=keepNow;
+function slotsMini(on){$('slots').classList.toggle('mini',on);$('slotsClose').textContent=on?'보관함 '+slots.length+' ▴':'▾';$('slotsClose').title=on?'보관함 펼치기':'보관함 접기';}
+$('slotsClose').onclick=()=>slotsMini(!$('slots').classList.contains('mini'));
+if(window.indexedDB)loadSlotList().then(()=>{if(slots.length){$('slots').hidden=false;slotsMini(true);}}).catch(()=>{});
 
 /* ---------------- 시작 ---------------- */
 window.addEventListener('resize',()=>requestAnimationFrame(resize));
