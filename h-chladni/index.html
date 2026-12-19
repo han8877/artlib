@@ -185,7 +185,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
       <div class="pane" id="p-pw">
         <div class="row" style="justify-content:space-between;margin-bottom:0">
           <h4 style="margin:2px 0">1. 재료 종류 (고르면 그 재료의 기본 색·질감으로 바뀝니다)</h4>
-          <button class="btn" id="bPowReset">재료 초기화</button>
+          <span style="display:flex;gap:6px"><button class="btn" id="bPatReset" title="재료 설정은 그대로, 판 위 무늬만 새로 흩뿌림">패턴 초기화</button><button class="btn" id="bPowReset">재료 초기화</button></span>
         </div>
         <div class="pows" id="pows"></div>
         <div class="row" style="margin-top:8px"><label class="toggle"><input type="checkbox" id="shadow" checked> 그림자</label>
@@ -1108,6 +1108,8 @@ function selectPowder(id){
 }
 function naturalColors(){const c=POWDERS[S.powder].cols;S.colors=[...c];S.mix=c.length>1;$('mix').checked=S.mix;syncChips();assignColors();}
 $('bNatural').onclick=naturalColors;
+// 패턴 초기화: 재료 설정은 그대로 두고 판 위 재료만 다시 흩뿌림
+$('bPatReset').onclick=()=>scatter();
 // 가루 초기화: 종류·색·양·크기·불투명도·색 흔들림·그림자를 처음 값으로, 판 위 가루도 새로 뿌림
 const POW_DEFAULT={count:isMobile?10000:14000,psize:13,palpha:92,pjit:10,shadow:true};
 $('bPowReset').onclick=()=>{
