@@ -141,6 +141,7 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
   <div id="shot"><div class="box">
     <div style="color:var(--dim)">캡처 비율</div>
     <div class="ratios"><button class="btn" data-r="1:1">1:1</button><button class="btn" data-r="3:4">3:4</button><button class="btn" data-r="9:16">9:16</button></div>
+    <div class="ratios"><button class="btn" data-m="all">전체</button><button class="btn" data-m="trail">흔적만</button><button class="btn" data-m="trailT">흔적만(투명)</button></div>
     <img id="shotImg" alt="캡처 미리보기">
     <div class="acts"><button class="btn" id="shotSave">다운로드 저장</button><button class="btn" id="shotShare" hidden>공유 (갤러리·카톡 등)</button><button class="btn" id="shotClose">닫기</button></div>
     <p class="note" style="margin:0" id="shotNote">웹페이지는 갤러리에 바로 넣을 수 없어서 '다운로드' 폴더에 저장됩니다. 갤러리 앱의 Download(다운로드) 앨범이나 내 파일 › 다운로드에서 보입니다. 안 되면 미리보기 이미지를 길게 눌러 '이미지 저장'을 누르세요.</p>
@@ -191,7 +192,11 @@ input[type=color]{width:44px;height:32px;border:1px solid var(--line2);border-ra
         <div class="row" style="margin-top:8px"><label class="toggle"><input type="checkbox" id="shadow" checked> 그림자</label>
           <select id="halo" title="그림 위에서 재료가 잘 보이게 테두리">
             <option value="auto">테두리: 그림 있을 때 자동</option><option value="on">테두리: 항상</option><option value="off">테두리: 끔</option>
-          </select></div>
+          </select>
+          <select id="trailSel" title="재료가 지나간 자리에 남는 흔적">
+            <option value="auto">흔적: 목탄·흑연만</option><option value="on">흔적: 모든 재료</option><option value="off">흔적: 끔</option>
+          </select>
+          <button class="btn" id="bTrailClear">흔적 지우기</button></div>
         <h4>2. 색 고르기</h4>
         <div class="row">
           <button class="btn" id="bNatural">재료 기본색</button>
@@ -340,7 +345,7 @@ const POWDERS={
 const S={
   colors:['525'], customColor:null, mix:false,
   powder:'salt', count:isMobile?10000:14000, psize:1.3, palpha:.92, pjit:.10, shadow:true,
-  halo:'auto', shape:'circle', sides:6, plates:1, formula:'bessel', rim:true,
+  halo:'auto', trail:'auto', shape:'circle', sides:6, plates:1, formula:'bessel', rim:true,
   material:'matte', plateColor:'#0b0b0c',
   sens:1.4, fmin:80, fmax:2400, hold:10, kmax:26, shake:1, pull:1, blend:.14, mix2:true,
 };
@@ -618,7 +623,16 @@ function applyFx(x,fx,T,k,rnd){
     x.globalCompositeOperation='soft-light';x.fillStyle=g;x.fillRect(0,0,T,T);x.globalCompositeOperation='source-over';}
 }
 
-let trailBuf=null;
+let trailBuf=null, trailL=null, trailKey='', trailHas=false;
+// 흔적은 투명 레이어(trailL)에 따로 쌓고, 판 배경 위에 합친 것(trailBuf)으로 그림 → 판 색을 바꿔도 흔적 유지, 흔적만 저장 가능
+const trailKeyNow=()=>W+'x'+H+':'+R+':'+PL.map(p=>(p.x|0)+','+(p.y|0)).join(';');
+function clearTrail(){trailL=null;trailBuf=null;trailHas=false;}
+function compositeTrail(){
+  trailBuf=bgBuf.slice(0); if(!trailL)return;
+  for(let q=0;q<trailL.length;q++){const l=trailL[q],la=l>>>24;if(!la)continue;const A=la/255,p=trailBuf[q];
+    const br=p&255,bg=(p>>8)&255,bb=(p>>16)&255;
+    trailBuf[q]=0xff000000|((bb+(((l>>16)&255)-bb)*A)<<16)|((bg+(((l>>8)&255)-bg)*A)<<8)|((br+((l&255)-br)*A)|0);}
+}
 let texCanvas=null, texKey='';
 function buildBackground(){
   if(!W) return;
@@ -650,7 +664,7 @@ function buildBackground(){
       b.strokeStyle=g;b.stroke();b.restore(); }
   }
   bgBuf=new Uint32Array(bgCtx.getImageData(0,0,W,H).data.buffer.slice(0));
-  trailBuf=null;
+  if(trailL&&trailKey!==trailKeyNow())clearTrail(); else trailBuf=null;
 }
 /* ---------------- 그림 넣기 ---------------- */
 const newImg=()=>({el:null,scale:1,x:0,y:0,rot:0,alpha:1,blend:'auto'});
@@ -757,7 +771,7 @@ function setCount(n){
   for(let i=0;i<N;i++){ if(ox&&i<on){px[i]=ox[i];py[i]=oy[i];} else randPos(i); }
   assignColors();
 }
-function scatter(){for(let i=0;i<N;i++)randPos(i);trailBuf=null;}
+function scatter(){for(let i=0;i<N;i++)randPos(i);clearTrail();}
 
 /* ---------------- 오디오 ---------------- */
 let AC=null, analyser=null, freqData=null, timeData=null, srcNode=null, micStream=null, osc=null, oscGain=null, mediaSrc=null;
@@ -890,10 +904,12 @@ let tick=0, crowd=null; const CROWD_CAP=8;
 function render(){
   if(!bgBuf||bgBuf.length!==buf.length){return;}
   const g=POWDERS[S.powder];
-  if(g.trail){ if(!trailBuf)trailBuf=bgBuf.slice(0); buf.set(trailBuf); } else buf.set(bgBuf);
+  const TR=S.trail==='off'?0:(g.trail||(S.trail==='on'?.04:0)), laying=TR>0&&energy>.05;
+  if(laying&&!trailL){trailL=new Uint32Array(W*H);trailKey=trailKeyNow();trailBuf=null;}
+  if(laying||(trailHas&&S.trail!=='off')){ if(!trailBuf)compositeTrail(); buf.set(trailBuf); } else buf.set(bgBuf);
   const base=S.psize*g.size*SC*1.25, alpha=S.palpha*g.alpha, shape=g.shape;
   const shA=S.shadow?.32*g.shadow:0, sparkle=g.sparkle||0, metal=g.metal||0, pearl=g.pearl; tick++;
-  const t=tick*.05, laying=g.trail&&energy>.05, halo=S.halo==='on'||(S.halo==='auto'&&anyImg());
+  const t=tick*.05, halo=S.halo==='on'||(S.halo==='auto'&&anyImg());
   const np=PL.length;
   for(let i=0;i<N;i++){
     const ox=px[i]*R, oy=py[i]*R, kk=pk[i];
@@ -903,8 +919,10 @@ function render(){
     if(pearl){r=Math.min(255,r+28*Math.sin(t+kk*20));gg=Math.min(255,gg+28*Math.sin(t+2.1+kk*20));b=Math.min(255,b+28*Math.sin(t+4.2+kk*20));}
     if(sparkle&&((kk*977+tick*.15)%1)<sparkle){r=255;gg=255;b=255;a=1;}
     for(let pi=0;pi<np;pi++){const sx=(PL[pi].x+ox)|0, sy=(PL[pi].y+oy)|0;
-    if(laying&&Math.random()<.25){const q=sy*W+sx;if(sx>=0&&sx<W&&sy>=0&&sy<H){const p=trailBuf[q],T=g.trail,br=p&255,bg=(p>>8)&255,bb=(p>>16)&255;
-      trailBuf[q]=0xff000000|((bb+(pb[i]-bb)*T)<<16)|((bg+(pg[i]-bg)*T)<<8)|((br+(pr[i]-br)*T)|0);}}
+    if(laying&&Math.random()<.25){const q=sy*W+sx;if(sx>=0&&sx<W&&sy>=0&&sy<H){const p=trailBuf[q],T=TR,br=p&255,bg=(p>>8)&255,bb=(p>>16)&255;
+      trailBuf[q]=0xff000000|((bb+(pb[i]-bb)*T)<<16)|((bg+(pg[i]-bg)*T)<<8)|((br+(pr[i]-br)*T)|0);
+      const l=trailL[q],la=(l>>>24)/255,na=T+la*(1-T),w=la*(1-T);
+      trailL[q]=(((na*255)|0)<<24)|(((pb[i]*T+((l>>16)&255)*w)/na)<<16)|(((pg[i]*T+((l>>8)&255)*w)/na)<<8)|((pr[i]*T+(l&255)*w)/na|0);trailHas=true;}}
     if(halo&&shape!=='oval'&&shape!=='spike'){const lt=(r*.3+gg*.59+b*.11)<120;blit(sx,sy,s+2,lt?255:0,lt?255:0,lt?255:0,.5);}
     if(shape==='sq'){ if(shA>0)blit(sx+1,sy+1,s,0,0,0,shA); blit(sx,sy,s,r,gg,b,a); }
     else if(shape==='crystal'){ if(shA>0)blit(sx+1,sy+1,s,0,0,0,shA); blitRect(sx-(s>>1),sy-(s>>1),s,s,r,gg,b,a);
@@ -968,27 +986,37 @@ $('bFold').onclick=toggleFold;
 $('bHide').onclick=()=>{$('app').classList.toggle('hideui');requestAnimationFrame(resize);};
 $('bScatter').onclick=scatter;
 // 캡처: 1:1 / 3:4 / 9:16
-let shotBlob=null, shotRatio='1:1', shotUrl='';
+let shotBlob=null, shotRatio='1:1', shotUrl='', shotMode='all';
 function makeShot(ratio){
   shotRatio=ratio;
   document.querySelectorAll('#shot [data-r]').forEach(b=>b.classList.toggle('on',b.dataset.r===ratio));
+  document.querySelectorAll('#shot [data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===shotMode));
+  if(!window.__shotNote0)window.__shotNote0=$('shotNote').textContent; $('shotNote').textContent=window.__shotNote0;
+  let src=cv; const tOnly=shotMode!=='all';
+  if(tOnly){
+    if(!trailHas){$('shotNote').textContent='아직 흔적이 없어요. 재료 탭에서 흔적을 켜고(목탄·흑연은 기본으로 켜짐) 소리를 들려준 뒤 다시 캡처하세요.';}
+    src=document.createElement('canvas');src.width=W;src.height=H;
+    const lay=shotMode==='trailT'?(trailL||new Uint32Array(W*H)):(trailBuf||(compositeTrail(),trailBuf));
+    src.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(lay.buffer.slice(0)),W,H),0,0);
+  }
   const [rw,rh]=ratio.split(':').map(Number), L=2160;
   const ow=rh>=rw?Math.round(L*rw/rh):L, oh=rh>=rw?L:Math.round(L*rh/rw);
   const o=document.createElement('canvas');o.width=ow;o.height=oh;const c=o.getContext('2d');
-  c.fillStyle='#000';c.fillRect(0,0,ow,oh);
+  if(shotMode!=='trailT'){c.fillStyle='#000';c.fillRect(0,0,ow,oh);}
   const m=R*1.08, xs=PL.map(p=>p.x), ys=PL.map(p=>p.y);
   const sx=Math.max(0,Math.min(...xs)-m), sy=Math.max(0,Math.min(...ys)-m);
   const sw=Math.min(W,Math.max(...xs)+m)-sx, sh=Math.min(H,Math.max(...ys)+m)-sy;
   const k=Math.min(ow*.94/sw,oh*.94/sh);
   c.imageSmoothingQuality='high';
-  c.drawImage(cv,sx,sy,sw,sh,(ow-sw*k)/2,(oh-sh*k)/2,sw*k,sh*k);
+  c.drawImage(src,sx,sy,sw,sh,(ow-sw*k)/2,(oh-sh*k)/2,sw*k,sh*k);
   o.toBlob(b=>{shotBlob=b;if(shotUrl)URL.revokeObjectURL(shotUrl);shotUrl=URL.createObjectURL(b);$('shotImg').src=shotUrl;
     const f=new File([b],fname(),{type:'image/png'});
     $('shotShare').hidden=!(navigator.canShare&&navigator.canShare({files:[f]}));},'image/png');
 }
-const fname=()=>'H-chladni-'+shotRatio.replace(':','x')+'-'+Date.now()+'.png';
+const fname=()=>'H-chladni-'+(shotMode==='all'?'':shotMode==='trail'?'trail-':'trail-alpha-')+shotRatio.replace(':','x')+'-'+Date.now()+'.png';
 $('bShot').onclick=()=>{$('shot').classList.add('on');makeShot(shotRatio);};
 document.querySelectorAll('#shot [data-r]').forEach(b=>b.onclick=()=>makeShot(b.dataset.r));
+document.querySelectorAll('#shot [data-m]').forEach(b=>b.onclick=()=>{shotMode=b.dataset.m;makeShot(shotRatio);});
 $('shotClose').onclick=()=>$('shot').classList.remove('on');
 $('shot').onclick=e=>{if(e.target.id==='shot')$('shot').classList.remove('on');};
 $('shotSave').onclick=()=>{if(!shotBlob)return;const a=document.createElement('a');a.href=shotUrl;a.download=fname();document.body.appendChild(a);a.click();a.remove();
@@ -1079,6 +1107,8 @@ bindRange('blend',v=>v,v=>S.blend=v/100);
 $('mixMode').onchange=e=>S.mix2=e.target.checked;
 $('shadow').onchange=e=>S.shadow=e.target.checked;
 $('halo').onchange=e=>S.halo=e.target.value;
+$('trailSel').onchange=e=>S.trail=e.target.value;
+$('bTrailClear').onclick=clearTrail;
 $('rim').onchange=e=>{S.rim=e.target.checked;buildBackground();};
 function shapeChanged(){
   buildPoly(); $('formula').disabled=S.shape!=='circle'; $('sidesCtl').hidden=S.shape!=='poly';
@@ -1102,7 +1132,7 @@ Object.entries(POWDERS).forEach(([id,pw])=>{
   powEls[id]=b;$('pows').appendChild(b);
 });
 function selectPowder(id){
-  S.powder=id;trailBuf=null;
+  S.powder=id;
   for(const k in powEls)powEls[k].classList.toggle('on',k===id);
   naturalColors();
 }
@@ -1196,7 +1226,7 @@ $('count').value=S.count; $('count').dispatchEvent(new Event('input'));
 $('psize').value=S.psize*10; $('psize').dispatchEvent(new Event('input'));
 resize();
 setTargetMode(modeList()[4],null,0); fieldCur.set(fieldTgt);
-window.__cym={stats:()=>{let nan=0,out=0,rim=0;const occ=new Set();for(let i=0;i<N;i++){const x=px[i],y=py[i];
+window.__cym={trail:()=>trailHas,stats:()=>{let nan=0,out=0,rim=0;const occ=new Set();for(let i=0;i<N;i++){const x=px[i],y=py[i];
   if(!(x===x&&y===y)){nan++;continue;} if(!insidePlate(x,y,0))out++; if(x*x+y*y>.93*.93)rim++; occ.add(((x+1)*150|0)*400+((y+1)*150|0));}
   return {N,nan,out,rim:+(rim/N).toFixed(3),cells:occ.size};},S,applyManual,setEnergy:v=>manualEnergy=v,modeList,
   setMaterial:(id)=>{S.material=id;S.plateColor=MATMAP[id].col;texKey='';buildBackground();},
